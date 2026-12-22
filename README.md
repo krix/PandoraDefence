@@ -25,6 +25,8 @@ Dasselbe Spiel läuft als Web-App auf Tablets, abgestimmt auf Android mit Chrome
 
     python3 tools/build_web.py --serve
 
+Nach jeder Änderung auf `main` baut GitHub die App selbst und stellt sie unter https://krix.github.io/PandoraDefence/ bereit (`.github/workflows/web.yml`). Dafür muss in den Einstellungen des Repositorys unter „Pages“ einmal „GitHub Actions“ als Quelle gewählt sein.
+
 Der Ordner `build/web` besteht nur aus einfachen Dateien und kommt auf einen beliebigen Webspace mit HTTPS. Ohne HTTPS lässt sich die App nicht installieren. Beim ersten Start lädt sie rund 57 MB, danach startet sie ohne Internet. Eine neue Version lädt im Hintergrund und gilt ab dem nächsten Start.
 
 - **Bedienung:** Turm antippen und den Finger auf dem Feld heben oder die Karte aufs Feld ziehen. Zwei Finger zoomen und verschieben. Die Touch-Oberfläche erscheint auf Tablets sofort, sonst bei der ersten Berührung.
