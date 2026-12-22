@@ -74,7 +74,7 @@ func _ready() -> void:
 	add_child(sfx)
 	_camera.fov = 32.0
 	add_child(_camera)
-	fx.font = GameUi.TITLE_FONT
+	fx.font = UiStyle.title
 	fx.camera = _camera
 	add_child(fx)
 	stage.camera = _camera

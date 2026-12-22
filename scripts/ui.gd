@@ -8,11 +8,6 @@ const INK := Color(0.035, 0.05, 0.1, 0.9)
 const TEXT := Color("e9e4d6")
 const MUTED := Color("a9a698")
 
-static var TITLE_FONT: FontFile = preload("res://assets/fonts/cinzel-700.woff2")
-static var BODY_FONT: FontFile = preload("res://assets/fonts/alegreya-sans-500.woff2")
-static var BOLD_FONT: FontFile = preload("res://assets/fonts/alegreya-sans-700.woff2")
-static var GREEK_FONT: FontFile = preload("res://assets/fonts/alegreya-sans-greek-700.woff2")
-
 ## First letters of the gods' Greek names.
 const LETTERS := {"Zeus": "Ζ", "Poseidon": "Π", "Boreas": "Β", "Hephaistos": "Η", "Artemis": "Α", "Athene": "Θ", "Dädalus": "Δ",
 	"Ariadne": "Ν", "Hermes": "Ε", "Hestia": "Σ", "Hades": "Ω", "Hekate": "Κ", "Ares": "Ρ", "Nike": "Ν", "Aphrodite": "Φ"}
@@ -67,8 +62,6 @@ var _volumes := {"Music": 0.8, "Effects": 0.9}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	BODY_FONT.fallbacks = [GREEK_FONT]
-	BOLD_FONT.fallbacks = [GREEK_FONT]
 	_root.theme = _make_theme()
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
@@ -114,26 +107,43 @@ func use_touch() -> void:
 
 func _make_theme() -> Theme:
 	var theme := Theme.new()
-	theme.default_font = BODY_FONT
+	theme.default_font = UiStyle.body
 	theme.default_font_size = 22
-	theme.set_color("font_color", "Label", TEXT)
-	theme.set_stylebox("panel", "PanelContainer", _box(INK, GOLD.darkened(0.35), 1, 14))
-	theme.set_stylebox("normal", "Button", _box(Color("17213a"), GOLD.darkened(0.3), 1, 10))
-	theme.set_stylebox("hover", "Button", _box(Color("24345a"), GOLD, 2, 10))
-	theme.set_stylebox("pressed", "Button", _box(Color("0f1830"), GOLD, 2, 10))
-	theme.set_stylebox("disabled", "Button", _box(Color("10151f"), Color("3a3a40"), 1, 10))
+	theme.set_color("font_shadow_color", "Label", UiStyle.LIT_EDGE)
+	theme.set_constant("shadow_offset_x", "Label", 0)
+	theme.set_constant("shadow_offset_y", "Label", 1)
+	theme.set_stylebox("panel", "PanelContainer", UiStyle.panel())
+	theme.set_stylebox("normal", "Button", UiStyle.button())
+	theme.set_stylebox("hover", "Button", UiStyle.button(14, 1.2))
+	theme.set_stylebox("pressed", "Button", UiStyle.button(14, 0.85))
+	theme.set_stylebox("disabled", "Button", UiStyle.button(14, 0.84))
 	theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	theme.set_color("font_color", "Button", TEXT)
-	theme.set_color("font_hover_color", "Button", Color.WHITE)
-	theme.set_color("font_disabled_color", "Button", Color("6d6d70"))
-	theme.set_font("font", "Button", BOLD_FONT)
-	theme.set_stylebox("background", "ProgressBar", _box(Color("0b1020"), Color("33405e"), 1, 0))
-	theme.set_stylebox("fill", "ProgressBar", _box(Color("8d6bff"), Color("c3a8ff"), 1, 0))
-	theme.set_font("normal_font", "RichTextLabel", BODY_FONT)
-	theme.set_font("bold_font", "RichTextLabel", BOLD_FONT)
+	# The caption of a Plate is a label of its own.
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
+		theme.set_color(state, "Button", Color.TRANSPARENT)
+		theme.set_color(state, "OptionButton", UiStyle.TEXT)
+	theme.set_font("font", "Button", UiStyle.bold)
+	theme.set_constant("modulate_arrow", "OptionButton", 1)
+	theme.set_constant("arrow_margin", "OptionButton", 14)
+	theme.set_stylebox("panel", "PopupMenu", UiStyle.panel())
+	theme.set_stylebox("hover", "PopupMenu", _box(Color(UiStyle.BRONZE, 0.3), UiStyle.BRONZE, 1, 0))
+	theme.set_color("font_color", "PopupMenu", UiStyle.TEXT)
+	theme.set_color("font_hover_color", "PopupMenu", UiStyle.TITLE)
+	theme.set_stylebox("panel", "TooltipPanel", UiStyle.button())
+	theme.set_color("font_color", "TooltipLabel", UiStyle.TEXT)
+	theme.set_stylebox("slider", "HSlider", _box(Color("2c241b"), UiStyle.BRONZE, 1, 5))
+	theme.set_stylebox("grabber_area", "HSlider", _box(Color("d9b36a"), UiStyle.BRONZE, 1, 5))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", _box(Color("f0cd86"), UiStyle.BRONZE, 1, 5))
+	theme.set_stylebox("background", "ProgressBar", _box(Color("6d6155"), UiStyle.BRONZE.darkened(0.3), 1, 0))
+	theme.set_stylebox("fill", "ProgressBar", _box(Color("6b4bb8"), Color("b19be0"), 1, 0))
+	theme.set_font("normal_font", "RichTextLabel", UiStyle.body)
+	theme.set_font("bold_font", "RichTextLabel", UiStyle.bold)
 	theme.set_font_size("normal_font_size", "RichTextLabel", 22)
 	theme.set_font_size("bold_font_size", "RichTextLabel", 22)
-	theme.set_color("default_color", "RichTextLabel", TEXT)
+	theme.set_color("default_color", "RichTextLabel", UiStyle.TEXT)
+	theme.set_color("font_shadow_color", "RichTextLabel", UiStyle.LIT_EDGE)
+	theme.set_constant("shadow_offset_x", "RichTextLabel", 0)
+	theme.set_constant("shadow_offset_y", "RichTextLabel", 1)
 	return theme
 
 
@@ -145,6 +155,14 @@ func _box(fill: Color, border: Color, width := 1, margin := 10) -> StyleBoxFlat:
 	s.set_corner_radius_all(6)
 	s.set_content_margin_all(margin)
 	return s
+
+
+func _meander(parent: Control, color := UiStyle.BRONZE) -> void:
+	var m := Meander.new()
+	m.color = color
+	m.custom_minimum_size.y = 12
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(m)
 
 
 func _full(c: Control) -> void:
@@ -165,15 +183,40 @@ func _pin(c: Control, anchor: Vector2, offset: Vector2) -> void:
 	c.grow_vertical = [Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN][roundi(anchor.y * 2)]
 
 
-func _label(content: String, size := 22, color := TEXT, font: Font = null) -> Label:
+## "free" text stands in front of the scene and not on a plate.
+func _label(content: String, size := 22, color := TEXT, font: Font = null, free := false) -> Label:
 	var l := Label.new()
 	l.text = content
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
+	_tint(l, color, free)
 	if font != null:
 		l.add_theme_font_override("font", font)
+	if font == UiStyle.title:
+		_raise(l, free)
+	elif free:
+		l.add_theme_font_override("font", UiStyle.bold)
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+		l.add_theme_constant_override("shadow_offset_y", 2)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+
+func _tint(l: Label, color: Color, free := false) -> void:
+	if color == GOLD:
+		color = UiStyle.FREE_TITLE if free else UiStyle.TITLE
+	elif not free:
+		color = UiStyle.paint(color)
+	elif color == MUTED:
+		color = UiStyle.FREE_MUTED
+	l.add_theme_color_override("font_color", color)
+
+
+## Gives large letters their relief. The outline is drawn by the shader.
+func _raise(l: Label, free := false) -> void:
+	l.material = UiStyle.letters(free)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 1)
+	l.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
 
 
 func _paragraph(content: String, width: float, size := 21, color := TEXT) -> Label:
@@ -183,8 +226,11 @@ func _paragraph(content: String, width: float, size := 21, color := TEXT) -> Lab
 	return l
 
 
-func _button(content: String, action: Callable, size := 24, min_size := Vector2.ZERO) -> Button:
-	var b := Button.new()
+func _button(content: String, action: Callable, size := 24, min_size := Vector2.ZERO) -> Plate:
+	var b := Plate.new()
+	b.caption = _label("", size, TEXT, UiStyle.bold)
+	b.add_child(b.caption)
+	_full(b.caption)
 	b.text = content
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", size)
@@ -224,8 +270,8 @@ func _build_top() -> void:
 	for entry: Array in [["HOFFNUNG", Color("ffb98a")], ["GOLD", Color("ffd34d")]]:
 		var v := _vbox(-4)
 		v.custom_minimum_size.x = 110
-		v.add_child(_label(entry[0], 16, MUTED, BOLD_FONT))
-		var value := _label("0", 38, entry[1], TITLE_FONT)
+		v.add_child(_label(entry[0], 16, MUTED, UiStyle.bold))
+		var value := _label("0", 38, entry[1], UiStyle.title)
 		v.add_child(value)
 		row.add_child(v)
 		if entry[0] == "GOLD":
@@ -239,7 +285,7 @@ func _build_top() -> void:
 	var v := _vbox(-2)
 	v.custom_minimum_size.x = 300
 	middle.add_child(v)
-	_wave = _label("", 30, GOLD, TITLE_FONT)
+	_wave = _label("", 30, GOLD, UiStyle.title)
 	_wave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_wave)
 	_wave_info = _label("", 19, MUTED)
@@ -253,7 +299,7 @@ func _build_top() -> void:
 	_pin(_boss_panel, Vector2(0.5, 0), Vector2(0, 122))
 	var boss := _vbox(4)
 	_boss_panel.add_child(boss)
-	_boss_name = _label("", 22, Color("ff9a7a"), TITLE_FONT)
+	_boss_name = _label("", 22, Color("ff9a7a"), UiStyle.title)
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss.add_child(_boss_name)
 	_boss_bar = ProgressBar.new()
@@ -299,7 +345,7 @@ func _build_bottom() -> void:
 	_info_text.custom_minimum_size.x = 640
 	_info.add_child(_info_text)
 
-	_hint = _label("", 26, Color("9fe8ff"), BOLD_FONT)
+	_hint = _label("", 26, Color("9fe8ff"), UiStyle.bold, true)
 	_hint.add_theme_constant_override("outline_size", 8)
 	_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_root.add_child(_hint)
@@ -313,8 +359,8 @@ func _build_bottom() -> void:
 	magic.add_child(v)
 	var head := _hbox()
 	v.add_child(head)
-	head.add_child(_label("GUNST DER GÖTTER", 16, MUTED, BOLD_FONT))
-	_favor_text = _label("", 18, Color("c3a8ff"), BOLD_FONT)
+	head.add_child(_label("GUNST DER GÖTTER", 16, MUTED, UiStyle.bold))
+	_favor_text = _label("", 18, Color("c3a8ff"), UiStyle.bold)
 	_favor_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_favor_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(_favor_text)
@@ -327,16 +373,16 @@ func _build_bottom() -> void:
 	for id in Defs.SPELL_ORDER:
 		var s: Dictionary = Defs.SPELLS[id]
 		var b := _button("", func() -> void: game.pick_spell(id), 18, Vector2(122, 72))
-		b.add_theme_color_override("font_color", s.color)
+		_tint(b.caption, s.color)
 		b.mouse_entered.connect(func() -> void: _hovered_card = "spell:" + id)
 		b.mouse_exited.connect(func() -> void: _hovered_card = "")
 		_spells[id] = b
 		spells.add_child(b)
 
 	_start = _button("Welle starten", func() -> void: game.start_wave(), 30, Vector2(310, 92))
-	_start.add_theme_font_override("font", TITLE_FONT)
-	_start.add_theme_stylebox_override("normal", _box(Color("7a3b16"), Color("ffcf7a"), 2, 12))
-	_start.add_theme_stylebox_override("hover", _box(Color("a4521f"), Color("ffe0a0"), 3, 12))
+	_engrave(_start, 30)
+	_start.add_theme_stylebox_override("normal", UiStyle.panel())
+	_start.add_theme_stylebox_override("hover", UiStyle.panel(20, 1.2))
 	_hud.add_child(_start)
 	_pin(_start, Vector2(1, 1), Vector2(-20, -18))
 
@@ -349,6 +395,8 @@ func _build_bottom() -> void:
 func _build_card(type: String, key: int) -> Button:
 	var def: Dictionary = Defs.TOWERS[type]
 	var b := _button("", func() -> void: game.pick_build(type), 18, Vector2(108, 140))
+	for state: Array in [["normal", 1.0], ["hover", 1.2], ["pressed", 0.8], ["disabled", 0.6]]:
+		b.add_theme_stylebox_override(state[0], UiStyle.card(state[1]))
 	b.mouse_entered.connect(func() -> void: _hovered_card = type)
 	b.mouse_exited.connect(func() -> void: _hovered_card = "")
 	b.button_down.connect(func() -> void: carried = type if game.touch else "")
@@ -358,22 +406,22 @@ func _build_card(type: String, key: int) -> Button:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(icon)
-	icon.position = Vector2(8, 4)
-	icon.size = Vector2(92, 86)
-	var title := _label(def.name, 18, TEXT, BOLD_FONT)
+	icon.position = Vector2(12, 10)
+	icon.size = Vector2(84, 80)
+	var title := _label(def.name, 17, TEXT, UiStyle.bold)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_child(title)
-	title.position = Vector2(0, 88)
+	title.position = Vector2(0, 91)
 	title.size.x = 108
-	var cost := _label("", 20, Color("ffd34d"), BOLD_FONT)
+	var cost := _label("", 20, Color("ffd34d"), UiStyle.bold)
 	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_child(cost)
-	cost.position = Vector2(0, 110)
+	cost.position = Vector2(0, 109)
 	cost.size.x = 108
 	_card_costs[type] = cost
-	var number := _label(str(key), 16, MUTED, BOLD_FONT)
+	var number := _label(str(key), 15, Color("d8cfba"), UiStyle.bold, true)
 	b.add_child(number)
-	number.position = Vector2(8, 3)
+	number.position = Vector2(17, 72)
 	_card_keys.append(number)
 	_cards[type] = b
 	return b
@@ -461,7 +509,7 @@ func update_hud() -> void:
 	for type: String in _cards:
 		var cost := sim.cost_of(type)
 		_card_costs[type].text = "%d" % cost if cost > 0 else "frei"
-		_card_costs[type].add_theme_color_override("font_color", Color("ffd34d") if sim.gold >= cost else Color("c05a4a"))
+		_tint(_card_costs[type], Color("ffd34d") if sim.gold >= cost else Color("e0604a"))
 		_cards[type].modulate = Color(1.35, 1.25, 1.0) if game.build_type == type else Color.WHITE if sim.gold >= cost else Color(0.62, 0.62, 0.68)
 	for id: String in _spells:
 		var s: Dictionary = Defs.SPELLS[id]
@@ -494,12 +542,12 @@ func _update_info() -> void:
 	_info.set_meta("id", id)
 	if id.begins_with("spell:"):
 		var s: Dictionary = Defs.SPELLS[id.trim_prefix("spell:")]
-		_info_text.text = "[b][color=#%s]%s[/color][/b]\n%s" % [s.color.to_html(false), s.name, s.desc]
+		_info_text.text = "[b][color=#%s]%s[/color][/b]\n%s" % [UiStyle.paint(s.color).to_html(false), s.name, s.desc]
 	else:
 		var d: Dictionary = Defs.TOWERS[id]
-		var content := "[b][color=#%s]%s[/color][/b]  ·  %s\n%s" % [d.color.to_html(false), d.name, d.role, d.desc]
+		var content := "[b][color=#%s]%s[/color][/b]  ·  %s\n%s" % [UiStyle.paint(d.color).to_html(false), d.name, d.role, d.desc]
 		if d.has("combo"):
-			content += "\n[color=#9fe8ff]%s[/color]" % d.combo
+			content += "\n[color=#%s]%s[/color]" % [UiStyle.paint(Color("9fe8ff")).to_html(false), d.combo]
 		_info_text.text = content
 
 
@@ -548,7 +596,7 @@ func _rebuild_next() -> void:
 		var medal := Medal.new()
 		medal.letter = LETTERS[b.god]
 		medal.color = Defs.GOD_COLORS[b.god]
-		medal.font = GREEK_FONT
+		medal.font = UiStyle.greek
 		medal.count = sim.boons[id]
 		medal.custom_minimum_size = Vector2(44, 44)
 		medal.tooltip_text = "%s\n%s" % [b.name, b.desc]
@@ -567,7 +615,7 @@ func _rebuild_next() -> void:
 		_next_list.add_child(row)
 		for type: String in totals:
 			var def: Dictionary = Defs.FOES[type]
-			var chip := _label("%d× %s" % [totals[type], def.name], 22, Color("ff9a7a") if def.has("boss") else def.color.lightened(0.45), BOLD_FONT)
+			var chip := _label("%d× %s" % [totals[type], def.name], 22, Color("ff9a7a") if def.has("boss") else def.color.lightened(0.45), UiStyle.bold)
 			chip.tooltip_text = def.trait
 			chip.mouse_filter = Control.MOUSE_FILTER_STOP
 			chip.gui_input.connect(_explain.bind("%s: %s" % [def.name, def.trait]))
@@ -579,7 +627,7 @@ func _rebuild_next() -> void:
 				_next_list.add_child(line)
 		if sim.next_plague != "":
 			var p: Dictionary = Defs.PLAGUES[sim.next_plague]
-			var plague := _label("Plage %s: %s" % [p.name, p.desc], 19, Color("c89bff"), BOLD_FONT)
+			var plague := _label("Plage %s: %s" % [p.name, p.desc], 19, Color("c89bff"), UiStyle.bold)
 			plague.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_next_list.add_child(plague)
 	_shrink.call_deferred(_wave.get_parent().get_parent())
@@ -606,16 +654,17 @@ func rebuild_selection() -> void:
 		return
 	var sim: Sim = game.sim
 	var s := sim.stats(t)
-	_selection_box.add_child(_label(t.def.name, 30, t.def.color, TITLE_FONT))
+	_selection_box.add_child(_label(t.def.name, 34, t.def.color, UiStyle.title))
+	_meander(_selection_box)
 	var sub: String = t.def.role
 	if t.type != "column":
 		sub += "  ·  Stufe %d von 3" % t.level
 	_selection_box.add_child(_label(sub, 19, MUTED))
 	if t.spec != "":
-		_selection_box.add_child(_label(t.def[t.spec].name, 22, GOLD, BOLD_FONT))
+		_selection_box.add_child(_label(t.def[t.spec].name, 22, GOLD, UiStyle.bold))
 		_selection_box.add_child(_paragraph(t.def[t.spec].desc, 330, 19))
 	if t.def.has("dmg"):
-		_selection_box.add_child(_label("Treffer: %d   Pro Sekunde: %.1f" % [s.dmg, s.dmg / s.cd], 20))
+		_selection_box.add_child(_label(("Treffer: %d   Pro Sekunde: %.1f" % [s.dmg, s.dmg / s.cd]).replace(".", ","), 20))
 		_damage_label = _label("", 20)
 		_selection_box.add_child(_damage_label)
 		# With two blessings to choose from, a tablet has no room to spare.
@@ -629,7 +678,7 @@ func rebuild_selection() -> void:
 		if t.level == 1:
 			_selection_box.add_child(_upgrade_card(t, "", "Auf Stufe 2" if game.touch else "Auf Stufe 2 (U)"))
 		else:
-			_selection_box.add_child(_label("Stufe 3: Wähle eine Weihe", 20, GOLD, BOLD_FONT))
+			_selection_box.add_child(_label("Stufe 3: Wähle eine Weihe", 20, GOLD, UiStyle.bold))
 			for spec: String in ["a", "b"]:
 				_selection_box.add_child(_upgrade_card(t, spec, t.def[spec].name))
 	var sell := _button(("Verkaufen: +%d Gold" if game.touch else "Verkaufen (X): +%d Gold") % sim.sell_value(t), func() -> void: game.sell_selected(), 20, Vector2(0, 60 if game.touch else 0))
@@ -661,11 +710,11 @@ func _upgrade_card(t: Sim.Tower, spec: String, title: String) -> Button:
 	pad.add_child(v)
 	var head := _hbox(8)
 	v.add_child(head)
-	var name_label := _label(title, 22, GOLD, BOLD_FONT)
+	var name_label := _label(title, 22, GOLD, UiStyle.bold)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name_label)
 	var cost := sim.upgrade_cost(t)
-	var price := _label("%d Gold" % cost, 22, Color("ffd34d"), BOLD_FONT)
+	var price := _label("%d Gold" % cost, 22, Color("ffd34d"), UiStyle.bold)
 	head.add_child(price)
 	if spec != "":
 		v.add_child(_paragraph(t.def[spec].desc, 306, 18))
@@ -682,12 +731,12 @@ func _upgrade_card(t: Sim.Tower, spec: String, title: String) -> Button:
 		lines.append("Nachbarn: +%d %% Schaden, +%d %% Tempo" % [25 + 10 * t.level + 15 * sim.boon("aura"), 10 * (t.level + 1)])
 	for line in lines:
 		v.add_child(_label(line, 19, Color("a8e6a0")))
-	var missing := _label("", 18, Color("ff9a85"), BOLD_FONT)
+	var missing := _label("", 18, Color("ff9a85"), UiStyle.bold)
 	v.add_child(missing)
 	pad.minimum_size_changed.connect(func() -> void: b.custom_minimum_size = pad.get_combined_minimum_size())
 	b.custom_minimum_size = pad.get_combined_minimum_size()
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_upgrades.append({"button": b, "price": price, "missing": missing, "cost": cost})
+	_upgrades.append({"button": b, "price": price, "missing": missing, "cost": cost, "lines": v})
 	return b
 
 
@@ -697,11 +746,11 @@ func _update_upgrades() -> void:
 		var lack: int = u.cost - game.sim.gold
 		u.button.disabled = lack > 0
 		u.missing.text = "Es fehlen %d Gold" % lack if lack > 0 else "Bereit"
-		u.missing.add_theme_color_override("font_color", Color("ff9a85") if lack > 0 else Color("a8e6a0"))
-		u.price.add_theme_color_override("font_color", Color("ffd34d") if lack <= 0 else Color("ff7a66"))
-		for i in u.button.get_child(0).get_child(0).get_child_count():
-			var line: Control = u.button.get_child(0).get_child(0).get_child(i)
-			line.modulate = Color(0.5, 0.5, 0.55) if lack > 0 and line != u.missing else Color.WHITE
+		_tint(u.missing, Color("ff9a85") if lack > 0 else Color("a8e6a0"))
+		_tint(u.price, Color("ffd34d") if lack <= 0 else Color("ff7a66"))
+		for i in u.lines.get_child_count():
+			var line: Control = u.lines.get_child(i)
+			line.modulate = Color(1, 1, 1, 0.75) if lack > 0 and line != u.missing else Color.WHITE
 
 
 # --- Messages ----------------------------------------------------------------
@@ -716,7 +765,7 @@ func toast(content: String, warning := false) -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	panel.set_meta("text", content)
-	panel.add_child(_label(content, 23, Color("ff9a85") if warning else Color("d8f3ff"), BOLD_FONT))
+	panel.add_child(_label(content, 23, Color("ff9a85") if warning else Color("d8f3ff"), UiStyle.bold))
 	_toasts.add_child(panel)
 	var tween := _tween()
 	tween.tween_property(panel, "modulate:a", 0.0, 0.4).set_delay(1.8 if warning else 3.6)
@@ -726,13 +775,11 @@ func toast(content: String, warning := false) -> void:
 func banner(title: String, sub: String, color: Color) -> void:
 	for c in _banner.get_children():
 		c.queue_free()
-	var big := _label(title, 84, color, TITLE_FONT)
+	var big := _label(title, 84, color, UiStyle.title, true)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	big.add_theme_constant_override("outline_size", 18)
-	big.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.06, 0.85))
 	_banner.add_child(big)
 	if sub != "":
-		var small := _label(sub, 30, TEXT, BOLD_FONT)
+		var small := _label(sub, 30, TEXT, UiStyle.bold, true)
 		small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		small.add_theme_constant_override("outline_size", 12)
 		small.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.06, 0.85))
@@ -784,6 +831,10 @@ func _drop_modal() -> void:
 func _open_modal(dim: float, closable := false) -> VBoxContainer:
 	_drop_modal()
 	_modal_closable = closable
+	# A banner would shine through behind the texts.
+	if _banner.has_meta("tween"):
+		_banner.get_meta("tween").kill()
+	_banner.modulate.a = 0.0
 	var back := ColorRect.new()
 	back.color = Color(0.01, 0.02, 0.05, dim)
 	_root.add_child(back)
@@ -801,31 +852,42 @@ func _open_modal(dim: float, closable := false) -> VBoxContainer:
 
 
 func _heading(parent: Control, content: String, size: int, color := GOLD) -> void:
-	var l := _label(content, size, color, TITLE_FONT)
+	var l := _label(content, size, color, UiStyle.title, true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_constant_override("outline_size", 12)
-	l.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.06, 0.7))
 	parent.add_child(l)
 
 
-func _centered(parent: Control, content: String, size := 24, color := TEXT) -> void:
-	var l := _label(content, size, color)
+func _centered(parent: Control, content: String, size := 24, color := TEXT, free := true) -> void:
+	var l := _label(content, size, color, null, free)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(l)
 
 
 func _modal_button(parent: Control, content: String, action: Callable) -> Button:
 	var b := _button(content, action, 28, Vector2(360, 66))
+	_engrave(b, 26)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	parent.add_child(b)
 	return b
 
 
+## Captions of the large buttons look like the titles.
+func _engrave(b: Plate, size: int) -> void:
+	b.add_theme_font_override("font", UiStyle.title)
+	b.add_theme_font_size_override("font_size", size)
+	b.caption.add_theme_font_override("font", UiStyle.title)
+	b.caption.add_theme_font_size_override("font_size", size)
+	_tint(b.caption, GOLD)
+	_raise(b.caption)
+
+
 func show_title() -> void:
 	_hud.hide()
 	var v := _open_modal(0.35)
-	_heading(v, "PANDORA", 150)
-	_heading(v, "DEFENCE", 62, TEXT)
+	var name_box := _vbox(-46)
+	v.add_child(name_box)
+	_heading(name_box, "PANDORA", 150)
+	_heading(name_box, "DEFENCE", 62)
 	_centered(v, "In der Büchse ist nur noch eines geblieben: die Hoffnung. Verteidige sie.", 28)
 	if game.best_wave > 0:
 		_centered(v, "Bestleistung: Welle %d   ·   Siege: %d" % [game.best_wave, game.wins], 22, MUTED)
@@ -860,7 +922,7 @@ func show_help() -> void:
 	_heading(v, "SO WIRD GESPIELT", 48)
 	var row := _hbox(22)
 	v.add_child(row)
-	var combos := "[b][color=#4fc3e8]Nass[/color][/b] macht Poseidon oder die Flutwelle.\n\n[b]Nass + Blitz[/b]\nÜberladung, doppelter Schaden\n\n[b]Nass + Kälte[/b]\nGefroren, der Gegner steht still\n\n[b]Nass + Feuer[/b]\nDampfexplosion im Umkreis\n\n[b]Gefroren + Pfeil[/b]\nZersplittert, dreifacher Schaden\n\nKombinationen füllen die Gunst für deine Zauber."
+	var combos := "[b][color=#%s]Nass[/color][/b] macht Poseidon oder die Flutwelle.\n\n[b]Nass + Blitz[/b]\nÜberladung, doppelter Schaden\n\n[b]Nass + Kälte[/b]\nGefroren, der Gegner steht still\n\n[b]Nass + Feuer[/b]\nDampfexplosion im Umkreis\n\n[b]Gefroren + Pfeil[/b]\nZersplittert, dreifacher Schaden\n\nKombinationen füllen die Gunst für deine Zauber." % UiStyle.paint(Color("4fc3e8")).to_html(false)
 	var basics := "Gegner laufen auf dem kürzesten Weg vom Tor zur Büchse.\n\n[b]Bau ihnen ein Labyrinth.[/b] Säulen und Türme versperren Felder. Je länger der Weg, desto länger feuern deine Türme.\n\nVor jeder Welle wählst du eine [b]Göttergabe[/b].\n\n[b]Pandoras Büchse[/b] schenkt dir eine zweite Gabe, dafür trifft dich in der nächsten Welle eine Plage.\n\nLeuchtende Felder stärken den Turm, der darauf steht.\n\n[b]Verbessere deine Türme.[/b] Stufe 1 schadet Riesen und späten Bossen nur halb, und jeder weitere Turm desselben Gottes kostet 15 % mehr. Ein goldener Pfeil zeigt, was du dir leisten kannst."
 	var keys := "[b]1 bis 7[/b]  Turm wählen\n[b]Linksklick[/b]  bauen, auswählen\n[b]Umschalt[/b]  mehrere bauen\n[b]Rechtsklick[/b]  abbrechen\n[b]Leertaste[/b]  Welle starten, Pause\n[b]Tab[/b]  Tempo 1x, 2x, 3x\n[b]Q W E[/b]  Zauber\n[b]U[/b]  verbessern\n[b]X[/b]  verkaufen (zwischen Wellen)\n[b]Mausrad[/b]  Zoom\n[b]F11[/b]  Vollbild an, aus\n[b]Esc[/b]  Menü"
 	if game.touch:
@@ -870,7 +932,7 @@ func show_help() -> void:
 		row.add_child(panel)
 		var col := _vbox(10)
 		panel.add_child(col)
-		col.add_child(_label(entry[0], 28, GOLD, TITLE_FONT))
+		col.add_child(_label(entry[0], 28, GOLD, UiStyle.title))
 		var text := RichTextLabel.new()
 		text.bbcode_enabled = true
 		text.fit_content = true
@@ -890,7 +952,7 @@ func toggle_menu() -> void:
 	for entry: Array in [["Musik", "Music"], ["Effekte", "Effects"]]:
 		var row := _hbox(16)
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		var name_label := _label(entry[0], 24)
+		var name_label := _label(entry[0], 24, TEXT, null, true)
 		name_label.custom_minimum_size.x = 90
 		row.add_child(name_label)
 		var slider := HSlider.new()
@@ -906,7 +968,7 @@ func toggle_menu() -> void:
 		v.add_child(row)
 	var row := _hbox(16)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var title := _label("Grafik", 24)
+	var title := _label("Grafik", 24, TEXT, null, true)
 	title.custom_minimum_size.x = 90
 	row.add_child(title)
 	var choice := OptionButton.new()
@@ -920,7 +982,7 @@ func toggle_menu() -> void:
 	v.add_child(row)
 	var rate_row := _hbox(16)
 	rate_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var rate_title := _label("Bildrate", 24)
+	var rate_title := _label("Bildrate", 24, TEXT, null, true)
 	rate_title.custom_minimum_size.x = 90
 	rate_row.add_child(rate_title)
 	var rates := OptionButton.new()
@@ -969,9 +1031,13 @@ func rebuild_boons() -> void:
 	if sim.offered_plague != "" and not sim.pandora_open:
 		var p: Dictionary = Defs.PLAGUES[sim.offered_plague]
 		var b := _button("Pandoras Büchse öffnen: zwei Gaben statt einer\nPreis: %s. %s" % [p.name, p.desc], func() -> void: sim.open_pandora(), 24, Vector2(820, 92))
-		b.add_theme_color_override("font_color", Color("dcbcff"))
-		b.add_theme_stylebox_override("normal", _box(Color("24123a"), Color("9a62e0"), 2, 12))
-		b.add_theme_stylebox_override("hover", _box(Color("3a1d5c"), Color("cfa0ff"), 3, 12))
+		_tint(b.caption, Color("dcbcff"))
+		var violet := UiStyle.panel(16)
+		violet.tint = Color(0.9, 0.78, 1.06)
+		var bright := UiStyle.panel(16)
+		bright.tint = Color(1.08, 0.95, 1.28)
+		b.add_theme_stylebox_override("normal", violet)
+		b.add_theme_stylebox_override("hover", bright)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(b)
 
@@ -981,8 +1047,8 @@ func _boon_card(id: String) -> Button:
 	var color: Color = Defs.GOD_COLORS[def.god]
 	var rarity: Dictionary = Defs.RARITY[def.rarity]
 	var b := _button("", func() -> void: game.sim.choose_boon(id), 20, Vector2(330, 410))
-	b.add_theme_stylebox_override("normal", _box(Color("121a30").lerp(color, 0.06), rarity.color.darkened(0.2), 2, 16))
-	b.add_theme_stylebox_override("hover", _box(Color("1b2747").lerp(color, 0.12), rarity.color, 4, 16))
+	b.add_theme_stylebox_override("normal", UiStyle.panel(16))
+	b.add_theme_stylebox_override("hover", UiStyle.panel(16, 1.18))
 	var v := _vbox(8)
 	b.add_child(v)
 	_full(v)
@@ -992,16 +1058,18 @@ func _boon_card(id: String) -> Button:
 	var medal := Medal.new()
 	medal.letter = LETTERS[def.god]
 	medal.color = color
-	medal.font = GREEK_FONT
+	medal.font = UiStyle.greek
 	medal.custom_minimum_size = Vector2(120, 120)
 	medal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(medal)
-	_centered(v, def.god, 22, color)
+	_centered(v, def.god, 22, color, false)
 	var title := _paragraph(def.name, 290, 28, Color.WHITE)
-	title.add_theme_font_override("font", TITLE_FONT)
+	title.add_theme_font_override("font", UiStyle.title)
+	_raise(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
+	_meander(v, UiStyle.BRONZE if def.rarity == 1 else UiStyle.paint(rarity.color))
 	var desc := _paragraph(def.desc, 290, 23)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1009,7 +1077,7 @@ func _boon_card(id: String) -> Button:
 	var foot: String = rarity.name
 	if def.max > 1 and game.sim.boon(id) > 0:
 		foot += "  ·  hast du %d×" % game.sim.boon(id)
-	var foot_label := _label(foot, 18, rarity.color, BOLD_FONT)
+	var foot_label := _label(foot, 18, rarity.color, UiStyle.bold)
 	foot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_child(foot_label)
 	foot_label.position = Vector2(0, 372)
@@ -1068,3 +1136,34 @@ class Medal:
 		draw_string(font, c + Vector2(-width / 2, height * 0.35), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, height, color.lightened(0.35))
 		if count > 1:
 			draw_string(font, c + Vector2(r * 0.35, r), str(count), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+
+
+## Button whose caption is a label, because a button cannot give its own text a relief.
+class Plate:
+	extends Button
+	var caption: Label
+
+	func _draw() -> void:
+		caption.text = text
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		caption.modulate.a = 0.7 if disabled else 1.0
+
+
+## Greek key pattern as a dividing line.
+class Meander:
+	extends Control
+	var color := Color.WHITE
+
+	func _draw() -> void:
+		var u := size.y / 4.0
+		var count := int(size.x / (u * 5.0))
+		var x := (size.x - count * u * 5.0) / 2.0
+		var line := PackedVector2Array()
+		for i in count:
+			for p: Vector2 in [Vector2(0, 4), Vector2(0, 0), Vector2(4, 0), Vector2(4, 3), Vector2(2, 3), Vector2(2, 1.6)]:
+				line.append(Vector2(x, 0) + p * u)
+			for p: Vector2 in [Vector2(2, 3), Vector2(4, 3), Vector2(4, 4), Vector2(5, 4)]:
+				line.append(Vector2(x, 0) + p * u)
+			x += u * 5.0
+		draw_polyline(line, color, maxf(1.5, u * 0.55), true)

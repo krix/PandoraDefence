@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bgp0rccfknayp"
-path="res://.godot/imported/alegreya-sans-700.woff2-ee147cb3aa0d22523d041d5ac2dcd995.fontdata"
+uid="uid://cxgllogfc2bmc"
+path="res://.godot/imported/quattrocento-700.woff2-e34e1925c69b8b8a57a06c92f35f8318.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/alegreya-sans-700.woff2"
-dest_files=["res://.godot/imported/alegreya-sans-700.woff2-ee147cb3aa0d22523d041d5ac2dcd995.fontdata"]
+source_file="res://assets/fonts/quattrocento-700.woff2"
+dest_files=["res://.godot/imported/quattrocento-700.woff2-e34e1925c69b8b8a57a06c92f35f8318.fontdata"]
 
 [params]
 

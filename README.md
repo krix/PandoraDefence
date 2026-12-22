@@ -40,6 +40,7 @@ Der Ordner `build/web` besteht nur aus einfachen Dateien und kommt auf einen bel
 | `scripts/sim.gd` | Spielregeln, ohne Grafik lauffähig |
 | `scripts/game.gd` | Darstellung und Eingabe |
 | `scripts/ui.gd` | Oberfläche |
+| `scripts/ui_style.gd`, `shaders/letters.gdshader` | Marmortafeln und gemeißelte Schrift. Die Bilder dafür baut `tools/make_ui.py`, die Titelschrift `tools/make_title_font.py`. |
 | `scripts/models.gd`, `scripts/looks.gd` | Setzt Figuren zusammen, Farben und Oberflächen |
 | `scripts/stage.gd` | Insel, Meer, Licht, Gewitter und Grafikstufen |
 | `scripts/fx.gd`, `shaders/` | Kampfeffekte und Shader |
@@ -57,4 +58,4 @@ Der Ordner `build/web` besteht nur aus einfachen Dateien und kommt auf einen bel
 
 ## Lizenzen
 
-Musik, Geräusche und Figuren sind selbst erzeugt. Die Schriften Cinzel und Alegreya Sans stehen unter der SIL Open Font License, siehe `assets/fonts`. Die Körper der Figuren in `assets/models` beruhen auf dem Grundmodell von MakeHuman (CC0, gemeinfrei), alles andere daran ist selbst erzeugt.
+Musik, Geräusche und Figuren sind selbst erzeugt. Die Schriften Cinzel (für das Relief angepasst als „Pandora Stone“), Quattrocento und Alegreya Sans stehen unter der SIL Open Font License, siehe `assets/fonts`. Die Körper der Figuren in `assets/models` beruhen auf dem Grundmodell von MakeHuman (CC0, gemeinfrei), alles andere daran ist selbst erzeugt.

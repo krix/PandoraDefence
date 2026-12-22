@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://3qsobt3v5xr2"
-path="res://.godot/imported/cinzel-700.woff2-38ae12415b617794f657fe7fe9b7bd9d.fontdata"
+uid="uid://ds5xs6in4auq1"
+path="res://.godot/imported/quattrocento-400.woff2-9a98984e436fb858c3dedfe5c1276245.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/cinzel-700.woff2"
-dest_files=["res://.godot/imported/cinzel-700.woff2-38ae12415b617794f657fe7fe9b7bd9d.fontdata"]
+source_file="res://assets/fonts/quattrocento-400.woff2"
+dest_files=["res://.godot/imported/quattrocento-400.woff2-9a98984e436fb858c3dedfe5c1276245.fontdata"]
 
 [params]
 
