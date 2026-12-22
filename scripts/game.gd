@@ -74,7 +74,12 @@ func _ready() -> void:
 	add_child(sfx)
 	_camera.fov = 32.0
 	add_child(_camera)
-	fx.font = GameUi.TITLE_FONT
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--schrift="):
+			UiStyle.use(arg.trim_prefix("--schrift="))
+	if UiStyle.style_name == "":
+		UiStyle.use("marble")
+	fx.font = UiStyle.title
 	fx.camera = _camera
 	add_child(fx)
 	stage.camera = _camera
