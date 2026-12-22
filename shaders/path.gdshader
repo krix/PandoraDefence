@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, cull_disabled, shadows_disabled, fog_disabled;
 // Glowing ribbon with arrows running along the way of the foes.
 uniform vec4 color : source_color = vec4(1.0, 0.7, 0.3, 1.0);
 uniform float strength = 1.0;

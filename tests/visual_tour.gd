@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays the real game with the bot's building rules and saves screenshots.
-## godot -s tests/visual_tour.gd -- <output folder> [seed] [last wave]
+## godot -s tests/visual_tour.gd -- <output folder> [seed] [last wave] [graphics level]
 ## Drives the clock itself, so it also works on machines without a GPU.
 
 const Bot := preload("res://tests/balance_bot.gd")
@@ -30,6 +30,9 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
+	game.stage.automatic = false
+	game.stage.quality = int(args[3]) if args.size() > 3 else 2
+	game.stage.apply_quality()
 	await _shot("00_title")
 	game.ui.show_help()
 	await _shot("01_help")

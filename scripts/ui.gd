@@ -361,9 +361,9 @@ func _render_icon(type: String) -> Texture2D:
 	env.environment.ambient_light_energy = 0.7
 	view.add_child(env)
 	var cam := Camera3D.new()
-	cam.fov = 28
+	cam.fov = 32
 	view.add_child(cam)
-	cam.look_at_from_position(Vector3(0.9, 1.9, 2.75), Vector3(0, 0.68, 0))
+	cam.look_at_from_position(Vector3(0.9, 1.9, 2.75), Vector3(0, 0.80, 0))
 	return view.get_texture()
 
 
@@ -757,6 +757,20 @@ func toggle_menu() -> void:
 			Sfx.set_volume(entry[1], value))
 		row.add_child(slider)
 		v.add_child(row)
+	var row := _hbox(16)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var title := _label("Grafik", 24)
+	title.custom_minimum_size.x = 90
+	row.add_child(title)
+	var choice := OptionButton.new()
+	choice.custom_minimum_size = Vector2(260, 44)
+	choice.focus_mode = Control.FOCUS_NONE
+	for level in Stage.LEVELS:
+		choice.add_item(level)
+	choice.select(game.stage.quality)
+	choice.item_selected.connect(func(level: int) -> void: game.stage.choose_quality(level))
+	row.add_child(choice)
+	v.add_child(row)
 	_modal_button(v, "Weiter", close_modal)
 	_modal_button(v, "Aufgeben und zum Titel", func() -> void: game.to_menu())
 	_modal_button(v, "Spiel beenden", func() -> void: get_tree().quit())

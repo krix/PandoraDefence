@@ -15,6 +15,7 @@ const COMBO_TEXT := {
 var sim: Sim
 var ui: GameUi
 var fx := Fx.new()
+var stage := Stage.new()
 var sfx := Sfx.new()
 var in_menu := true
 var paused := false
@@ -31,8 +32,7 @@ var _slow_motion := 0.0
 var _camera := Camera3D.new()
 var _camera_zoom := 1.0
 var _world := Node3D.new()
-var _ground_material := ShaderMaterial.new()
-var _noise := NoiseTexture2D.new()
+var _grid_glow := 0.0
 var _path_node := MeshInstance3D.new()
 var _path_material := ShaderMaterial.new()
 var _ghost: Node3D
@@ -43,8 +43,7 @@ var _preview_cell := Vector2i(-2, -2)
 var _foe_views: Dictionary[int, Dictionary] = {}
 var _tower_views: Dictionary[int, Node3D] = {}
 var _shot_views: Dictionary[int, Node3D] = {}
-var _pool_views: Dictionary[int, MeshInstance3D] = {}
-var _overlays: Dictionary[String, StandardMaterial3D] = {}
+var _pool_views: Dictionary[int, Node3D] = {}
 var _seen_combos: Dictionary[String, bool] = {}
 var _combo_text_at := 0.0
 var _health_material := ShaderMaterial.new()
@@ -55,11 +54,15 @@ var _time := 0.0
 func _ready() -> void:
 	_load_records()
 	add_child(sfx)
-	_build_environment()
-	add_child(_world)
-	fx.noise = _noise
+	_camera.fov = 32.0
+	add_child(_camera)
 	fx.font = GameUi.TITLE_FONT
+	fx.camera = _camera
 	add_child(fx)
+	stage.camera = _camera
+	stage.fx = fx
+	add_child(stage)
+	add_child(_world)
 	_select_ring = fx.disc(1.0, Color("ffd98a"), 0.05, 0.03)
 	_ghost_ring = fx.disc(1.0, Color("9fe8ff"), 0.08, 0.03)
 	for ring: MeshInstance3D in [_select_ring, _ghost_ring]:
@@ -71,16 +74,6 @@ func _ready() -> void:
 	add_child(_path_node)
 	_health_material.shader = load("res://shaders/health.gdshader")
 	_health_material.render_priority = 3
-	for entry: Array in [["frozen", Color(0.45, 0.8, 1.0, 0.7), 0.25], ["wet", Color(0.1, 0.45, 1.0, 0.38), 0.0],
-			["burn", Color(1.0, 0.35, 0.05, 0.35), 0.6], ["stone", Color(0.45, 0.45, 0.43, 0.93), 0.0], ["charm", Color(1.0, 0.45, 0.75, 0.45), 0.8]]:
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = entry[1]
-		m.emission_enabled = entry[2] > 0.0
-		m.emission = entry[1]
-		m.emission_energy_multiplier = entry[2]
-		m.roughness = 0.15 if entry[0] != "stone" else 0.95
-		_overlays[entry[0]] = m
 	ui = GameUi.new()
 	ui.game = self
 	add_child(ui)
@@ -89,96 +82,6 @@ func _ready() -> void:
 
 
 # --- World setup -------------------------------------------------------------
-
-func _build_environment() -> void:
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.012
-	noise.fractal_octaves = 4
-	_noise.noise = noise
-	_noise.width = 512
-	_noise.height = 512
-	_noise.seamless = true
-	_noise.generate_mipmaps = true
-
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0c1a30")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("7f95c8")
-	env.ambient_light_energy = 0.42
-	env.sky = Models.sky()
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
-	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.25
-	env.ssao_enabled = true
-	env.ssao_radius = 0.6
-	env.ssao_intensity = 1.6
-	env.fog_enabled = true
-	env.fog_light_color = Color("1b3355")
-	env.fog_density = 0.004
-	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.12
-	var world_env := WorldEnvironment.new()
-	world_env.environment = env
-	add_child(world_env)
-
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-38, -42, 0)
-	sun.light_color = Color("ffc68a")
-	sun.light_energy = 1.35
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.4
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 45.0
-	add_child(sun)
-	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-35, 140, 0)
-	fill.light_color = Color("6f8fff")
-	fill.light_energy = 0.35
-	fill.light_specular = 0.0
-	add_child(fill)
-
-	_camera.fov = 32.0
-	add_child(_camera)
-
-	var sea_mat := ShaderMaterial.new()
-	sea_mat.shader = load("res://shaders/sea.gdshader")
-	sea_mat.set_shader_parameter("noise_tex", _noise)
-	var sea := PlaneMesh.new()
-	sea.size = Vector2(140, 110)
-	Models.add(self, sea, sea_mat, Vector3(0, -1.1, 0))
-
-	_ground_material.shader = load("res://shaders/ground.gdshader")
-	_ground_material.set_shader_parameter("noise_tex", _noise)
-	var top := PlaneMesh.new()
-	top.size = Vector2(Defs.GRID_W + 2.6, Defs.GRID_H + 1.4)
-	Models.add(self, top, _ground_material)
-	Models.add(self, Models.box(top.size.x, 0.5, top.size.y), Models.material(Color("6e6354"), 0.0, 0.0, 0.95), Vector3(0, -0.26, 0))
-	# Cliffs: rocks of random size along the edge.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	var cliff := Models.material(Color("5a5148"), 0.0, 0.0, 0.95)
-	for i in 9:
-		# Distant islets give the sea some depth.
-		var a := i * TAU / 9.0 + rng.randf_range(-0.2, 0.2)
-		var islet := Vector3(cos(a) * rng.randf_range(15, 22), -1.0, sin(a) * rng.randf_range(10, 15) - 2.0)
-		Models.add(self, Models.ball(1.0, 7), cliff, islet, Vector3(0, rng.randf() * 360, 0), Vector3(1.6, 0.7, 1.2) * rng.randf_range(0.6, 1.3))
-		var tree := Models.rock(2)
-		tree.position = islet + Vector3(0, 0.4, 0)
-		add_child(tree)
-	for i in 110:
-		var along := rng.randf_range(-1, 1)
-		var horizontal := rng.randf() < 0.62
-		var side := 1.0 if rng.randf() < 0.5 else -1.0
-		var p := Vector3(along * top.size.x * 0.5, -0.65, side * top.size.y * 0.5) if horizontal else Vector3(side * top.size.x * 0.5, -0.65, along * top.size.y * 0.5)
-		var s := rng.randf_range(0.5, 1.1)
-		Models.add(self, Models.ball(0.55, 6), cliff, p, Vector3(rng.randf() * 90, rng.randf() * 360, 0), Vector3(s, s * 0.95, s))
-
 
 func _new_sim(run_seed := 0) -> void:
 	sim = Sim.new(run_seed)
@@ -199,17 +102,26 @@ func _new_sim(run_seed := 0) -> void:
 		var rock := Models.rock(hash(c))
 		rock.position = to_world(Vector2(c))
 		rock.rotation.y = hash(c * 7) % 628 / 100.0
-		rock.scale = Vector3.ONE * 1.15
 		_world.add_child(rock)
 	for c: Vector2i in sim.shrines:
 		var shrine := Models.shrine(sim.shrines[c])
 		shrine.position = to_world(Vector2(c))
 		_world.add_child(shrine)
 	var gate := Models.gate()
-	gate.position = to_world(Vector2(sim.entry) - Vector2(1.0, 0))
+	gate.position = to_world(Vector2(sim.entry) - Vector2(1.05, 0.1))
+	# Turned halfway to the camera, so that the portal is visible.
+	gate.rotation.y = 0.85
 	_world.add_child(gate)
 	_box = Models.pandora_box()
 	_box.position = to_world(Vector2(sim.goal))
+	_box.rotation.y = -0.5
+	_box.add_child(fx.motes(Color("ffc860"), 26, Vector3(0.7, 0.5, 0.6), 0.6))
+	gate.add_child(fx.motes(Color("b060ff"), 26, Vector3(0.8, 0.8, 0.5)))
+	for x: float in [-0.72, 0.72]:
+		for z: float in [-0.6, 0.6]:
+			var torch := fx.fire(0.42, 8, 0.03)
+			torch.position = Vector3(x, 0.5, z)
+			_box.add_child(torch)
 	_world.add_child(_box)
 	_draw_path()
 
@@ -260,7 +172,9 @@ func _process(delta: float) -> void:
 	_sync_towers(delta)
 	_sync_shots()
 	_update_camera(delta)
-	_box.get_node("bob").position.y = 0.5 + sin(_time * 1.6) * 0.04
+	_box.get_node("lamp").light_energy = 2.0 + sin(_time * 7.0) * 0.2 + sin(_time * 11.3) * 0.15
+	if in_menu:
+		stage.measure(delta)
 	ui.update_hud()
 
 
@@ -273,7 +187,7 @@ func _update_camera(delta: float) -> void:
 		var view := get_viewport().get_visible_rect().size
 		sway = (get_viewport().get_mouse_position() / view - Vector2(0.5, 0.5)).clampf(-0.5, 0.5) * 0.5
 	var target := Vector3(sway.x * 0.5, 0, 0.75)
-	var offset := Vector3(sway.x, 18.0, 13.5 + sway.y) * _camera_zoom * (1.0 if not in_menu else 0.9)
+	var offset := Vector3(sway.x, 17.2, 14.6 + sway.y) * _camera_zoom * (1.0 if not in_menu else 0.9)
 	var goal := target + offset
 	_camera.position = goal if _camera.position == Vector3.ZERO else _camera.position.lerp(goal, 1.0 - exp(-delta * 5.0))
 	_camera.look_at(target)
@@ -289,12 +203,35 @@ func _meshes(node: Node) -> Array[MeshInstance3D]:
 	return out
 
 
-func _set_overlay(view: Dictionary, id: String) -> void:
-	if view.overlay == id:
-		return
-	view.overlay = id
-	for m: MeshInstance3D in view.meshes:
-		m.material_overlay = _overlays.get(id)
+## Slides a value of a figure towards its goal and tells the shader only when it moves.
+func _blend(view: Dictionary, id: String, goal: float, speed: float) -> float:
+	view[id] = move_toward(view[id], goal, speed)
+	return view[id]
+
+
+func _show_state(view: Dictionary, f: Sim.Foe, delta: float) -> void:
+	var body: MeshInstance3D = view.body
+	var frozen := f.frozen > 0.0
+	var state := Vector4(
+		_blend(view, "wet", 1.0 if f.wet > 0.0 and not frozen else 0.0, delta * 5.0),
+		_blend(view, "ice", 1.0 if frozen else 0.45 if f.slow_t > 0.0 and f.slow >= 0.3 else 0.0, delta * 5.0),
+		_blend(view, "burn", 1.0 if f.burn > 0.0 else 0.0, delta * 4.0),
+		_blend(view, "stone", 1.0 if f.stun > 0.0 and not frozen else 0.0, delta * 6.0) * 0.35)
+	if state != view.state:
+		view.state = state
+		body.set_instance_shader_parameter("state", state)
+	body.set_instance_shader_parameter("charm", _blend(view, "charm", 1.0 if f.charm > 0.0 else 0.0, delta * 4.0))
+	if f.hp < view.hp - f.max_hp * 0.01:
+		view.hit = 1.0
+	view.hp = f.hp
+	body.set_instance_shader_parameter("hit", _blend(view, "hit", 0.0, delta * 6.0))
+	view.shards.visible = frozen
+	if f.burn > 0.0 and view.flames == null:
+		view.flames = fx.fire(0.8, 12, 0.2)
+		view.flames.position.y = 0.45
+		view.node.add_child(view.flames)
+	if view.flames != null:
+		view.flames.emitting = f.burn > 0.0
 
 
 func _sync_foes(delta: float) -> void:
@@ -310,25 +247,46 @@ func _sync_foes(delta: float) -> void:
 		moved.y = 0
 		if moved.length() > 0.004 and f.charm <= 0.0:
 			node.rotation.y = lerp_angle(node.rotation.y, atan2(-moved.x, -moved.z), 1.0 - exp(-delta * 9.0))
-		var frozen := f.frozen > 0.0 or f.stun > 0.0
-		if not frozen:
-			view.walk += delta * f.speed * (5.0 if f.slow_t <= 0.0 and sim.time_slow <= 0.0 else 2.6)
-		_animate(node.get_node("body"), view.walk, f)
-		_set_overlay(view, "frozen" if f.frozen > 0.0 else "charm" if f.charm > 0.0 else "burn" if f.burn > 0.0 else "wet" if f.wet > 0.0 else "")
+		# The steps follow the distance covered, so feet do not slide.
+		var size: float = f.def.size * FOE_SCALE
+		var steps: float = f.pos.distance_to(view.last) / (0.95 * size)
+		view.last = f.pos
+		if f.frozen <= 0.0 and f.stun <= 0.0:
+			steps = maxf(steps, delta * (1.7 if f.fly else 0.12))
+		view.walk = fposmod(view.walk + minf(steps, 0.2), 1.0)
+		view.body.set_instance_shader_parameter("phase", view.walk)
+		if f.type == "hydra":
+			view.body.set_instance_shader_parameter("necks", 5.0 + f.heads)
+		_show_state(view, f, delta)
 		var bar: MeshInstance3D = view.bar
 		bar.visible = f.hp < f.max_hp and not f.boss
 		bar.set_instance_shader_parameter("ratio", clampf(f.hp / f.max_hp, 0.0, 1.0))
-		if f.burn > 0.0 and randf() < delta * 6.0:
-			fx.burst(node.position + Vector3(0, 0.4, 0), Color("ff7a2a"), 4, 1.2, 0.5, false, 2.0)
-		elif f.wet > 0.0 and randf() < delta * 2.0:
+		if f.wet > 0.0 and randf() < delta * 2.0:
 			fx.burst(node.position + Vector3(0, 0.4, 0), Color("4fb8ff"), 3, 0.8, 0.4)
 	var alive := {}
 	for f in sim.foes:
 		alive[f.id] = true
 	for id: int in _foe_views.keys():
 		if not alive.has(id):
-			_foe_views[id].node.queue_free()
+			_let_go(_foe_views[id])
 			_foe_views.erase(id)
+
+
+## The defeated burn away; those who reached the box just vanish.
+func _let_go(view: Dictionary) -> void:
+	var node: Node3D = view.node
+	var body: MeshInstance3D = view.body
+	if view.hp > 0.0 and not view.get("slain", false):
+		node.queue_free()
+		return
+	view.bar.hide()
+	view.shards.hide()
+	if view.flames != null:
+		view.flames.emitting = false
+	body.material_override = Looks.material(body.mesh, "gone", {}, 0.0, true)
+	var tween := node.create_tween()
+	tween.tween_method(func(v: float) -> void: body.set_instance_shader_parameter("gone", v), 0.0, 1.0, 0.7)
+	tween.tween_callback(node.queue_free)
 
 
 func _add_foe_view(f: Sim.Foe) -> void:
@@ -346,31 +304,11 @@ func _add_foe_view(f: Sim.Foe) -> void:
 	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(bar)
 	bar.position.y = 1.3
-	var meshes := _meshes(node.get_node("body"))
-	var animated: Array[Node3D] = []
-	for child in node.get_node("body").get_children():
-		if child.get_class() == "Node3D":
-			animated.append(child)
-	_foe_views[f.id] = {"node": node, "bar": bar, "meshes": meshes, "overlay": "", "walk": randf() * 6.0, "parts": animated}
-
-
-func _animate(body: Node3D, walk: float, f: Sim.Foe) -> void:
-	body.position.y = absf(sin(walk * 1.2)) * (0.07 if not f.boss else 0.05)
-	body.rotation.z = sin(walk * 1.2) * 0.06
-	for part: Node3D in _foe_views[f.id].parts:
-		var id := part.name
-		var n := id.right(1).to_int()
-		if id.begins_with("leg"):
-			part.rotation.x = sin(walk * 1.4 + n * PI) * 0.6
-		elif id.begins_with("wing"):
-			part.rotation.z = sin(walk * 2.6) * 0.65 * (n * 2 - 1)
-		elif id.begins_with("spin"):
-			part.rotation.y = walk * 0.8
-		elif id.begins_with("sway"):
-			part.rotation = Vector3(sin(walk) * 0.12, sin(walk * 0.7) * 0.3, 0)
-		elif id.begins_with("head"):
-			part.rotation.x = sin(walk * 0.9 + n * 1.3) * 0.25
-			part.scale = part.scale.lerp(Vector3.ONE * (1.0 + 0.08 * f.heads), 0.05)
+	var shards := Models.put(node, "dress_boreas", "shards")
+	shards.scale = Vector3(1.0, 1.9, 1.0)
+	shards.visible = false
+	_foe_views[f.id] = {"node": node, "bar": bar, "body": node.get_node("body"), "shards": shards, "flames": null, "walk": randf(), "last": f.pos,
+			"wet": 0.0, "ice": 0.0, "burn": 0.0, "stone": 0.0, "charm": 0.0, "hit": 0.0, "hp": f.hp, "state": Vector4.ZERO}
 
 
 func _sync_towers(delta: float) -> void:
@@ -378,23 +316,37 @@ func _sync_towers(delta: float) -> void:
 		if not _tower_views.has(t.id):
 			continue
 		var node := _tower_views[t.id]
-		var body := node.get_node_or_null("body")
-		if body == null or t.petrified > 0.0:
+		if t.petrified > 0.0 or not node.has_node("turn"):
 			continue
-		for child in body.get_children():
-			match String(child.name):
-				"spin": child.rotation.y += delta * 1.6
-				"bob": child.position.y = child.get_meta("y", child.position.y) + sin(_time * 2.0 + t.id) * 0.03
-				"turn":
-					if node.has_meta("aim"):
-						var aim: float = node.get_meta("aim")
-						child.rotation.y = lerp_angle(child.rotation.y, aim, 1.0 - exp(-delta * 14.0))
+		var turn: Node3D = node.get_node("turn")
+		if node.has_meta("aim"):
+			turn.rotation.y = lerp_angle(turn.rotation.y, node.get_meta("aim"), 1.0 - exp(-delta * 12.0))
+		var blow: float = node.get_meta("blow", 1.0)
+		if blow < 1.0:
+			blow = minf(1.0, blow + delta * 1.7)
+			node.set_meta("blow", blow)
+			turn.get_node("figure").set_instance_shader_parameter("phase", fposmod(blow, 1.0))
 
 
+## Turns the statue to its target and lets it strike.
 func _aim(t: Sim.Tower, at: Vector2) -> void:
+	if not _tower_views.has(t.id):
+		return
 	var d := at - Vector2(t.cell)
-	if _tower_views.has(t.id):
-		_tower_views[t.id].set_meta("aim", atan2(-d.x, -d.y))
+	var node := _tower_views[t.id]
+	if d.length() > 0.1:
+		node.set_meta("aim", atan2(d.x, d.y))
+	# Quick towers finish most of the movement before the next one starts.
+	if node.get_meta("blow", 1.0) > 0.7:
+		node.set_meta("blow", 0.0)
+
+
+## Where a statue holds its weapon, in world space.
+func _hand(t: Sim.Tower) -> Vector3:
+	var side := Vector3.ZERO
+	if _tower_views.has(t.id) and _tower_views[t.id].has_node("turn"):
+		side = Basis(Vector3.UP, _tower_views[t.id].get_node("turn").rotation.y) * Vector3(-0.22, 0, 0.12)
+	return to_world(Vector2(t.cell), Models.BASE_HEIGHT[t.level] + 1.05 * Models.GOD_SIZE[t.level]) + side
 
 
 func _sync_shots() -> void:
@@ -422,7 +374,7 @@ func _sync_shots() -> void:
 	for p in sim.pools:
 		burning[p.id] = true
 		if _pool_views.has(p.id):
-			_pool_views[p.id].material_override.set_shader_parameter("strength", clampf(p.time * 1.5, 0.0, 1.5))
+			_pool_views[p.id].get_node("glow").material_override.set_shader_parameter("strength", clampf(p.time * 1.5, 0.0, 1.5))
 	for id: int in _pool_views.keys():
 		if not burning.has(id):
 			_pool_views[id].queue_free()
@@ -474,20 +426,19 @@ func _update_hover() -> void:
 	hover = Vector2i(g.round())
 	var over_ui := ui.mouse_over_panel()
 	var building := build_type != "" and not over_ui and sim.in_grid(hover) and not in_menu
-	_ground_material.set_shader_parameter("grid_glow", move_toward(_ground_material.get_shader_parameter("grid_glow") if _ground_material.get_shader_parameter("grid_glow") != null else 0.0, 1.0 if build_type != "" else 0.0, 0.08))
+	_grid_glow = move_toward(_grid_glow, 1.0 if build_type != "" else 0.0, 0.08)
+	stage.grid_material.set_shader_parameter("grid_glow", _grid_glow)
 	var problem := ""
 	if building:
 		if _ghost_type != build_type:
 			_clear_ghost()
-			_ghost = Models.tower(build_type)
+			_ghost = Models.tower(build_type, 1, "", true)
 			_ghost_type = build_type
 			add_child(_ghost)
 		problem = sim.build_problem(build_type, hover)
 		_ghost.position = to_world(Vector2(hover))
 		if hover != _preview_cell:
 			_preview_cell = hover
-			for m in _meshes(_ghost):
-				m.transparency = 0.35
 			var fits := problem == "" or problem == "Nicht genug Gold"
 			_draw_path(hover if fits else Vector2i(-1, -1))
 		_ghost_ring.visible = Defs.TOWERS[build_type].has("range") or build_type == "athena"
@@ -674,9 +625,13 @@ func _refresh_tower(t: Sim.Tower) -> void:
 		_tower_views[t.id].queue_free()
 	var node := Models.tower(t.type, t.level, t.spec)
 	node.position = to_world(Vector2(t.cell))
-	var body := node.get_node_or_null("body")
-	if body != null and body.has_node("bob"):
-		body.get_node("bob").set_meta("y", body.get_node("bob").position.y)
+	if _tower_views.has(t.id) and node.has_node("turn"):
+		node.get_node("turn").rotation.y = _tower_views[t.id].get_node("turn").rotation.y
+	if t.type == "athena":
+		var aura := Fx.new_sheet(Fx.RING, Color("ffb43c"), Color("ffe8b0"), 0.45)
+		aura.scale = Vector3.ONE * (2.5 if t.spec == "a" else 1.45)
+		aura.position.y = 0.07
+		node.add_child(aura)
 	_world.add_child(node)
 	_tower_views[t.id] = node
 	node.scale = Vector3(1.15, 0.2, 1.15)
@@ -728,44 +683,66 @@ func _on_event(what: StringName, data: Dictionary) -> void:
 		&"shot": _on_shot(data.shot)
 		&"impact":
 			var at := to_world(data.pos, 0.1)
-			fx.burst(at, Color("ff7a2a"), 22, 4.5, 0.6)
-			fx.burst(at, Color("4a4040"), 6, 1.6, 0.9, true, 1.0)
-			fx.wave(at, data.radius * 1.2, Color("ff8a3d"), 0.35, 0.2)
-			fx.flash(at + Vector3.UP * 0.5, Color("ff8a3d"), 3.0)
+			fx.burst(at, Color("ff7a2a"), 26, 5.0, 0.7)
+			fx.burst(at + Vector3.UP * 0.3, Color(2.2, 0.75, 0.15), 6, 1.6, 0.22, true)
+			fx.burst(at + Vector3.UP * 0.3, Color("2a2523"), 8, 1.8, 0.8, true)
+			fx.wave(at, data.radius * 1.2, Color("ff6a1d"), 0.4)
+			fx.flash(at + Vector3.UP * 0.5, Color("ff8a3d"), 4.0)
 			fx.add_shake(0.08)
 			sfx.play("explosion", -8.0)
 		&"pool":
 			var p: Sim.Pool = data.pool
-			var disc := fx.disc(p.radius * 1.15, Color("ff6a1f"))
+			var fire := Node3D.new()
+			fire.position = to_world(p.pos)
+			var disc := fx.disc(p.radius * 1.15, Color("ff5a14"))
+			disc.name = "glow"
 			disc.material_override.set_shader_parameter("flames", 1.0)
-			disc.position = to_world(p.pos, 0.07 + p.id % 7 * 0.004)
-			_world.add_child(disc)
-			_pool_views[p.id] = disc
+			disc.position.y = 0.07 + p.id % 7 * 0.004
+			fire.add_child(disc)
+			var soot := fx.scorch(p.radius * 1.5)
+			soot.position.y = 0.06 + p.id % 7 * 0.001
+			fire.add_child(soot)
+			for i in 3:
+				var flames := fx.fire(0.62, 7, p.radius * 0.28)
+				flames.position = Vector3(cos(i * 2.1), 0.0, sin(i * 2.1)) * p.radius * 0.5 + Vector3(0, 0.12, 0)
+				fire.add_child(flames)
+			_world.add_child(fire)
+			_pool_views[p.id] = fire
 		&"pulse":
 			var at := to_world(Vector2(data.tower.cell), 0.1)
-			fx.wave(at, data.radius, Color("2a8fe0"), 0.6, 0.12, 0.55)
-			fx.burst(at + Vector3.UP * 0.5, Color("4fc3e8"), 10, 3.0, 0.5)
+			fx.tide(at, data.radius, 0.75, 0.9)
+			fx.wave(at, data.radius, Color("1f7fff"), 0.65, 0.1, 0.22)
+			fx.burst(at + Vector3.UP * 0.4, Color("6fc8ff"), 14, 3.4, 0.55)
+			_aim(data.tower, Vector2(data.tower.cell))
 			sfx.play("water", -6.0)
 		&"lightning":
 			var t: Sim.Tower = data.tower
-			var points := PackedVector3Array([to_world(Vector2(t.cell), 1.15)])
+			_aim(t, data.targets[0].pos)
+			var points := PackedVector3Array([_hand(t)])
 			for f: Sim.Foe in data.targets:
 				points.append(_foe_pos(f))
-				fx.burst(_foe_pos(f), Color("ffe27a"), 5, 2.5, 0.25)
-			fx.bolt(points, Color("ffd54a") if t.spec != "b" else Color("fff3c0"), 0.06 if t.spec != "b" else 0.14)
-			fx.flash(points[1], Color("ffe9a0"), 1.5, 0.18, 3.0)
+				fx.burst(_foe_pos(f), Color("a8c8ff"), 6, 2.8, 0.3)
+			var strong := t.spec == "b"
+			fx.bolt(points, Color("6f9dff"), 0.10 if strong else 0.062)
+			if strong or t.level >= 3:
+				fx.bolt(PackedVector3Array([points[0] + Vector3(0.8, 8, -3), points[0]]), Color("6f9dff"), 0.035, 0.08, 0.2, 1)
+			fx.star(points[0], 0.55, Color("8fb4ff"))
+			fx.star(points[1], 0.7 if strong else 0.5, Color("8fb4ff"))
+			fx.flash(points[1], Color("a8c4ff"), 2.2, 0.2, 3.2)
 			sfx.play("zap", -7.0)
 		&"wind":
-			var from := to_world(Vector2(data.tower.cell), 0.9)
+			var from := _hand(data.tower)
+			if not data.targets.is_empty():
+				_aim(data.tower, data.targets[0].pos)
 			for f: Sim.Foe in data.targets:
-				fx.bolt(PackedVector3Array([from, _foe_pos(f)]), Color("8fdcff") * 0.6, 0.05, 0.05, 0.3)
+				fx.gust(from, _foe_pos(f), Color("7fdcff"), 3 if data.targets.size() < 4 else 1)
 				fx.burst(_foe_pos(f), Color("bfe9ff"), 4, 1.2, 0.4, false, -1.0)
 			sfx.play("wind", -12.0)
 		&"pierce":
-			fx.bolt(PackedVector3Array([to_world(data.from, 0.7), to_world(data.to, 0.5)]), Color("c8ffb0"), 0.05, 0.0, 0.25)
+			fx.ribbon(PackedVector3Array([to_world(data.from, 0.9), to_world(data.to, 0.5)]), 0.07, Color("9dff8a"), Color("f0ffe0"), 1.4)
 		&"steam":
 			var at := to_world(data.pos, 0.3)
-			fx.burst(at, Color("eef2f5"), 14, 2.6, 0.9, true, 2.0)
+			fx.burst(at, Color("dfe6ea"), 12, 2.6, 0.9, true)
 			fx.wave(at, data.radius, Color("ffe0cc"), 0.4)
 			sfx.play("steam", -6.0)
 		&"burst":
@@ -786,13 +763,13 @@ func _on_event(what: StringName, data: Dictionary) -> void:
 			fx.text(at + Vector3.UP, "AUSGEBRANNT" if data.burned else "KÖPFE WACHSEN NACH", Color("ffa25a") if data.burned else Color("8dff9f"), 64, 1.4)
 		&"petrified":
 			var t: Sim.Tower = data.tower
-			fx.bolt(PackedVector3Array([_foe_pos(data.foe, 0.9), to_world(Vector2(t.cell), 0.7)]), Color("b8ff5a"), 0.09, 0.03, 0.5)
+			fx.ribbon(PackedVector3Array([_foe_pos(data.foe, 0.95), to_world(Vector2(t.cell), 1.1)]), 0.16, Color("a8ff3a"), Color("f4ffd0"), 1.8, 0.6)
 			fx.text(to_world(Vector2(t.cell), 1.4), "Klick mich frei!", Color("d9ffb0"), 48, 1.8)
-			_overlay_tower(t, "stone")
+			_petrify(t, true)
 			sfx.play("petrify")
 		&"freed":
 			var t: Sim.Tower = data.tower
-			_overlay_tower(t, "")
+			_petrify(t, false)
 			fx.burst(to_world(Vector2(t.cell), 0.6), Color("a8a49a"), 16, 3.0, 0.6, true, -4.0)
 			sfx.play("shatter", -4.0)
 		&"charmed":
@@ -802,7 +779,7 @@ func _on_event(what: StringName, data: Dictionary) -> void:
 		&"cleared":
 			ui.toast("Welle überstanden: +%d Gold" % data.gold)
 			for t: Sim.Tower in sim.towers.values():
-				_overlay_tower(t, "")
+				_petrify(t, false)
 			_save_records()
 		&"boon":
 			sfx.play("boon")
@@ -835,12 +812,19 @@ func _on_shot(s: Sim.Shot) -> void:
 	_aim(s.tower, s.goal)
 	var node := Node3D.new()
 	if s.kind == "arrow":
-		Models.add(node, Models.box(0.035, 0.035, 0.42), Models.material(Color("d8ffc0"), 2.5))
+		var line := Fx.new_sheet(Fx.RIBBON, Color("9dff8a"), Color("f0ffe0"), 2.0)
+		line.rotation = Vector3(-PI / 2, 0, PI / 2)
+		line.scale = Vector3(0.45, 0.035, 1.0)
+		node.add_child(line)
 		sfx.play("arrow", -10.0)
 	else:
-		Models.add(node, Models.ball(0.14, 8), Models.material(Color("ff7a2a"), 4.0))
+		Models.put(node, "lavaball")
+		var tail := fx.fire(0.75, 16, 0.06)
+		tail.preprocess = 0.0
+		node.add_child(tail)
+		Models.light(node, Vector3.ZERO, Color("ff6a1a"), 1.4, 2.6)
 		sfx.play("lava_shot", -8.0)
-	node.position = to_world(s.from, 0.9)
+	node.position = _hand(s.tower)
 	_world.add_child(node)
 	_shot_views[s.id] = node
 
@@ -864,8 +848,10 @@ func _on_combo(f: Sim.Foe, id: String) -> void:
 
 func _on_killed(f: Sim.Foe, coins: int) -> void:
 	var at := _foe_pos(f)
-	fx.burst(at, f.def.color, 14 if not f.boss else 60, 3.2 if not f.boss else 7.0, 0.6 if not f.boss else 1.3)
-	fx.burst(at, Color("8a6bd6"), 5, 1.2, 0.8, true, 1.5)
+	if _foe_views.has(f.id):
+		_foe_views[f.id].slain = true
+	fx.burst(at, Color("ff8a3a"), 10 if not f.boss else 60, 3.2 if not f.boss else 7.0, 0.6 if not f.boss else 1.3)
+	fx.burst(at, Color("2c2630"), 4, 1.0, 0.6, true)
 	if coins > 0:
 		fx.text(at + Vector3(0.2, 0.4, 0), "+%d" % coins, Color("ffd34d"), 34 if not f.boss else 80, 0.7)
 	sfx.play("kill", -8.0)
@@ -883,18 +869,22 @@ func _on_cast(id: String, pos: Vector2) -> void:
 	var at := to_world(pos, 0.1)
 	match id:
 		"bolt":
-			fx.bolt(PackedVector3Array([at + Vector3(1.0, 9, -2), at]), Color("ffe27a"), 0.28, 0.4, 0.45)
-			fx.bolt(PackedVector3Array([at + Vector3(-1.5, 9, -1), at]), Color("ffd040"), 0.12, 0.5, 0.35)
-			fx.wave(at, 1.6, Color("ffe27a"), 0.5, 0.2, 2.0)
-			fx.burst(at, Color("ffe27a"), 36, 6.0, 0.7)
-			fx.flash(at + Vector3.UP * 1.5, Color("fff0b8"), 12.0, 0.4, 9.0)
+			fx.bolt(PackedVector3Array([at + Vector3(1.0, 10, -3), at]), Color("6f9dff"), 0.17, 0.08, 0.55, 6)
+			fx.bolt(PackedVector3Array([at + Vector3(-1.8, 10, -2), at]), Color("6f9dff"), 0.07, 0.1, 0.4, 3)
+			fx.star(at + Vector3.UP * 0.3, 2.2, Color("8fb4ff"), 0.4, 1.6)
+			fx.wave(at, 1.7, Color("6f9dff"), 0.6, 0.2, 2.0)
+			fx.burst(at, Color("b8d0ff"), 40, 6.5, 0.8)
+			fx.burst(at, Color("4a4a52"), 10, 2.5, 1.0, true)
+			fx.flash(at + Vector3.UP * 1.5, Color("c0d4ff"), 14.0, 0.45, 9.0)
 			fx.add_shake(0.55)
 			sfx.play("zap", 4.0)
 			sfx.play("explosion")
 		"flood":
 			for i in 3:
-				fx.wave(at, 2.0 - i * 0.4, Color("3fb8ff"), 0.6 + i * 0.15, 0.2, 1.6)
-			fx.burst(at + Vector3.UP * 0.2, Color("6fd4ff"), 44, 5.5, 0.8)
+				fx.tide(at, 2.4 - i * 0.6, 0.8 + i * 0.2, 2.2 - i * 0.4)
+			fx.wave(at, 2.3, Color("1f86ff"), 0.9, 0.2, 1.2)
+			fx.burst(at + Vector3.UP * 0.2, Color("7fd0ff"), 50, 6.0, 0.9)
+			fx.burst(at + Vector3.UP * 0.2, Color("b8d4e4"), 10, 2.6, 0.8, true)
 			fx.add_shake(0.3)
 			sfx.play("water", 5.0)
 		"time":
@@ -902,10 +892,10 @@ func _on_cast(id: String, pos: Vector2) -> void:
 			sfx.play("pandora", -4.0)
 
 
-func _overlay_tower(t: Sim.Tower, id: String) -> void:
+func _petrify(t: Sim.Tower, on: bool) -> void:
 	if _tower_views.has(t.id):
 		for m in _meshes(_tower_views[t.id]):
-			m.material_overlay = _overlays.get(id)
+			m.set_instance_shader_parameter("state", Vector4(0, 0, 0, 1.0 if on else 0.0))
 
 
 # --- Records -----------------------------------------------------------------

@@ -20,7 +20,8 @@ def skirt(m, fig, role, top=0.60, hem=0.30, flare=1.35, pleats=22, depth=0.010, 
     for i in range(rows):
         t = i / (rows - 1)
         y = top + (hem - top) * t
-        near = body[trunk & (np.abs(body[:, 1] - y) < 0.012)]
+        slice_ = body[trunk & (np.abs(body[:, 1] - y) < 0.012)]
+        near = slice_ if len(slice_) > 3 else near
         rx, rz = np.abs(near[:, 0]).max(), (near[:, 2].max() - near[:, 2].min()) / 2
         cz = (near[:, 2].max() + near[:, 2].min()) / 2
         if hips is not None:
@@ -76,7 +77,7 @@ def body(m, fig, role, without=()):
     m.add((fig.verts, fig.faces(keep)), role)
 
 
-def cape(m, fig, role, length=0.62, width=0.15, blow=(0.0, 0.0, -0.16), folds=7, role_hem="gold"):
+def cape(m, fig, role, length=0.62, width=0.15, blow=(0.0, 0.0, -0.16), folds=7, role_hem="gold", t=0.0):
     l, r = fig.pos["upperarm_l"], fig.pos["upperarm_r"]
     top = (l + r) / 2 + [0, 0.028, 0]
     side = unit(l - r)
@@ -89,7 +90,7 @@ def cape(m, fig, role, length=0.62, width=0.15, blow=(0.0, 0.0, -0.16), folds=7,
         s = i / (rows - 1)
         for j in range(cols):
             u = j / (cols - 1) * 2 - 1
-            fold = np.cos(u * folds * np.pi) * 0.017 * (0.3 + s) + np.sin(u * 5 + s * 4) * 0.02 * s
+            fold = np.cos(u * folds * np.pi) * 0.017 * (0.3 + s) + np.sin(u * 5 + s * 4 - 2 * np.pi * t) * (0.02 if t is None else 0.026) * s
             around = np.array(side) * u * width * (0.8 + 0.55 * s)
             wrap = back * (0.075 - 0.075 * abs(u) ** 2.5 * (1 - s) + fold + 0.03 * s)
             pts[i, j] = top + around + wrap + np.array([0, -length * s + 0.04 * (1 - abs(u)) * (1 - s) * -1, 0]) + np.array(blow) * s ** 1.6
@@ -139,7 +140,7 @@ def curls(m, fig, role="hair", beard=0, long=False, seed=1):
     parts = []
 
     def put(p, r):
-        parts.append(S.ball(head_point(fig, p), r, 8, 6))
+        parts.append(S.ball(p, r, 8, 6))
 
     pick = rng.choice(np.flatnonzero(scalp), 230)
     for i in pick:
@@ -157,7 +158,8 @@ def curls(m, fig, role="hair", beard=0, long=False, seed=1):
             put(pts[i] * [1 - 0.35 * down / 0.12, 1, 1] + nrm[i] * 0.004 + [0, -down, 0.006 - down * 0.10], rng.uniform(0.008, 0.012) * (1 - 2.2 * down))
         for i in rng.choice(np.flatnonzero(lip), 24):
             put(pts[i] + nrm[i] * 0.002, 0.006)
-    m.add(m.fuse(parts, 0.0042, 3), role)
+    v, f = m.fuse(parts, 0.0042, 3)
+    m.add((head_point(fig, v), f), role)
 
 
 def eyes(m, fig, role="eye", size=0.0075, out=0.0):
@@ -285,14 +287,19 @@ def _stand(m, before, fig, scale=1.0, lift=0.0):
     m.shift(before, [0, lift - fig.ground() * np.broadcast_to(scale, 3)[1], 0], scale)
 
 
-def zeus(m, scale=1.0, lift=0.0):
+def _blow(k, aims, twists):
+    return k, aims, twists
+
+
+def zeus(m, k=0.0):
     at = m.mark()
+    blow = _blow(k, {"upperarm_r": [-0.45, 0.20, 0.95], "lowerarm_r": [0.05, -0.10, 1.0], "hand_r": [0.1, -0.2, 1.0], "upperarm_l": [0.85, -0.35, 0.10], "lowerarm_l": [0.45, -0.10, 0.85], "thigh_l": [0.18, -1.0, 0.62]}, {"spine_01": 16, "spine_02": 26, "neck_01": -34})
     fig = Figure(muscle=1.0, extra=[("torso/torso-vshape-incr", 0.7), ("torso/torso-muscle-pectoral-incr", 0.6), ("stomach/stomach-tone-incr", 1.0)], aims={
         "upperarm_r": [-0.80, 0.42, -0.35], "lowerarm_r": [-0.10, 1.0, 0.05], "hand_r": [0.1, 0.9, 0.3],
         "upperarm_l": [0.62, 0.05, 0.75], "lowerarm_l": [0.25, 0.12, 1.0], "hand_l": [0.1, 0.05, 1.0],
         "thigh_l": [0.18, -1.0, 0.42], "calf_l": [0.05, -1.0, -0.12], "foot_l": [0.15, -0.5, 0.85],
         "thigh_r": [-0.20, -1.0, -0.22], "calf_r": [-0.10, -1.0, -0.30], "foot_r": [-0.35, -0.55, 0.75],
-    }, turns={"spine_01": [([0, 1, 0], -14)], "spine_02": [([0, 1, 0], -12), ([1, 0, 0], -4)], "neck_01": [([0, 1, 0], 22)]}, fists="r")
+    }, turns={"spine_01": [([0, 1, 0], -14)], "spine_02": [([0, 1, 0], -12), ([1, 0, 0], -4)], "neck_01": [([0, 1, 0], 22)]}, fists="r", blow=blow)
     body(m, fig, "skin")
     skirt(m, fig, "cloth", hem=0.27, pleats=18, flare=1.45)
     sash(m, fig, "cloth")
@@ -300,17 +307,18 @@ def zeus(m, scale=1.0, lift=0.0):
     curls(m, fig, beard=0.055, seed=3)
     eyes(m, fig)
     bolt(m, fig.grip("r"), [0.12, 0.35, 1.0], 0.75)
-    _stand(m, at, fig, scale, lift)
+    _stand(m, at, fig)
 
 
-def poseidon(m, scale=1.0, lift=0.0):
+def poseidon(m, k=0.0):
     at = m.mark()
+    blow = _blow(k, {"upperarm_r": [-0.70, 0.55, 0.15], "lowerarm_r": [-0.05, 1.0, 0.20], "upperarm_l": [0.80, 0.40, 0.45], "lowerarm_l": [0.30, 0.90, 0.50]}, {"spine_02": 12})
     fig = Figure(muscle=0.95, extra=[("torso/torso-vshape-incr", 0.6), ("torso/torso-muscle-pectoral-incr", 0.4), ("stomach/stomach-tone-incr", 1.0)], aims={
         "upperarm_r": [-0.75, 0.10, 0.35], "lowerarm_r": [-0.12, 0.9, 0.45], "hand_r": [0.0, 0.95, 0.4],
         "upperarm_l": [0.75, -0.35, 0.45], "lowerarm_l": [0.35, 0.28, 0.9], "hand_l": [0.2, 0.45, 0.9],
         "thigh_l": [0.16, -1.0, 0.30], "calf_l": [0.03, -1.0, -0.10], "foot_l": [0.2, -0.5, 0.85],
         "thigh_r": [-0.16, -1.0, -0.10], "calf_r": [-0.05, -1.0, -0.18], "foot_r": [-0.3, -0.5, 0.8],
-    }, turns={"spine_02": [([0, 1, 0], -10)], "neck_01": [([0, 1, 0], 8)]}, fists="r")
+    }, turns={"spine_02": [([0, 1, 0], -10)], "neck_01": [([0, 1, 0], 8)]}, fists="r", blow=blow)
     body(m, fig, "skin")
     skirt(m, fig, "cloth", hem=0.24, pleats=18, flare=1.4)
     cape(m, fig, "cloth2", length=0.60, blow=(0.12, 0.02, -0.16))
@@ -323,18 +331,19 @@ def poseidon(m, scale=1.0, lift=0.0):
     for x in (-0.095, 0.0, 0.095):
         m.add(S.rod(tip + [x, 0, 0], tip + d * 0.10 + [x, 0, 0], 0.008), "gold")
         m.add(S.move(S.blade(0.14, 0.024, 0.009), tip + d * 0.08 + [x, 0, 0], S.frame(d, [0, 0, 1])), "glow", flat=True)
-    _stand(m, at, fig, scale, lift)
+    _stand(m, at, fig)
 
 
-def artemis(m, scale=1.0, lift=0.0):
+def artemis(m, k=0.0):
     at = m.mark()
+    blow = _blow(k, {"upperarm_r": [-0.95, 0.05, -0.75], "lowerarm_r": [0.30, 0.10, 0.95]}, {})
     fig = Figure(female=True, muscle=0.55, aims={
         "clavicle_l": [0.9, 0.1, 0.1],
         "upperarm_l": [0.55, 0.05, 1.0], "lowerarm_l": [0.25, 0.08, 1.0], "hand_l": [0.1, 0.05, 1.0],
         "upperarm_r": [-0.85, 0.12, -0.35], "lowerarm_r": [0.75, 0.12, 0.62], "hand_r": [0.7, 0.05, 0.6],
         "thigh_l": [0.12, -1.0, 0.40], "calf_l": [0.02, -1.0, -0.05], "foot_l": [0.1, -0.5, 0.85],
         "thigh_r": [-0.14, -1.0, -0.25], "calf_r": [-0.05, -1.0, -0.28], "foot_r": [-0.3, -0.5, 0.8],
-    }, turns={"spine_01": [([0, 1, 0], -18)], "spine_02": [([0, 1, 0], -18)], "neck_01": [([0, 1, 0], 34)]}, fists="lr", curl=0.85)
+    }, turns={"spine_01": [([0, 1, 0], -18)], "spine_02": [([0, 1, 0], -18)], "neck_01": [([0, 1, 0], 34)]}, fists="lr", curl=0.85, blow=blow)
     body(m, fig, "skin")
     shell(m, fig, "cloth", 0.56, 0.815, 0.010, 0.10, relax=5)
     skirt(m, fig, "cloth", top=0.615, hem=0.30, pleats=20, flare=1.45)
@@ -361,17 +370,18 @@ def artemis(m, scale=1.0, lift=0.0):
     for i in range(6):
         o = np.array([np.sin(i) * 0.018, 0, np.cos(i) * 0.018])
         m.add(S.rod(back + q * 0.10 + o, back + q * 0.19 + o, 0.007, 5), "gold")
-    _stand(m, at, fig, scale, lift)
+    _stand(m, at, fig)
 
 
-def boreas(m, scale=1.0, lift=0.0):
+def boreas(m, k=0.0):
     at = m.mark()
+    blow = _blow(k, {"upperarm_r": [-0.45, 0.10, 1.0], "lowerarm_r": [-0.05, 0.05, 1.0], "upperarm_l": [0.45, 0.10, 1.0], "lowerarm_l": [0.05, 0.05, 1.0]}, {})
     fig = Figure(muscle=0.8, extra=[("torso/torso-vshape-incr", 0.5), ("stomach/stomach-tone-incr", 1.0)], aims={
         "upperarm_r": [-0.75, -0.10, 0.55], "lowerarm_r": [-0.25, 0.30, 1.0], "hand_r": [-0.1, 0.5, 0.8],
         "upperarm_l": [0.75, -0.10, 0.55], "lowerarm_l": [0.25, 0.30, 1.0], "hand_l": [0.1, 0.5, 0.8],
         "thigh_l": [0.13, -1.0, 0.34], "calf_l": [0.0, -1.0, -0.20], "foot_l": [0.1, -0.7, 0.7],
         "thigh_r": [-0.13, -1.0, -0.12], "calf_r": [-0.03, -1.0, -0.42], "foot_r": [-0.1, -0.9, 0.5],
-    }, turns={"spine_02": [([1, 0, 0], 8)]}, fists="")
+    }, turns={"spine_02": [([1, 0, 0], 8)]}, fists="", blow=blow)
     body(m, fig, "skin")
     skirt(m, fig, "cloth", hem=0.25, pleats=18, flare=1.55)
     sash(m, fig, "cloth2")
@@ -379,23 +389,24 @@ def boreas(m, scale=1.0, lift=0.0):
     eyes(m, fig)
     for side, b in ((1, "clavicle_l"), (-1, "clavicle_r")):
         wing(m, fig.pos["spine_03"] + [side * 0.05, 0.05, -0.075], side, 0.74)
-    _stand(m, at, fig, scale, lift)
+    _stand(m, at, fig)
 
 
-def hephaestus(m, scale=1.0, lift=0.0):
+def hephaestus(m, k=0.0):
     at = m.mark()
+    blow = _blow(k, {"upperarm_r": [-0.45, -0.20, 0.85], "lowerarm_r": [0.10, -0.15, 1.0], "hand_r": [0.1, -0.35, 1.0]}, {"spine_01": 0, "spine_02": 14})
     fig = Figure(muscle=1.0, extra=[("torso/torso-muscle-pectoral-incr", 0.8), ("arms/l-upperarm-muscle-incr", 1.0), ("arms/r-upperarm-muscle-incr", 1.0), ("arms/l-lowerarm-muscle-incr", 1.0), ("arms/r-lowerarm-muscle-incr", 1.0)], aims={
         "upperarm_r": [-0.60, 0.65, 0.10], "lowerarm_r": [0.05, 0.95, -0.25], "hand_r": [0.1, 1.0, 0.1],
         "upperarm_l": [0.50, -0.65, 0.60], "lowerarm_l": [-0.15, -0.35, 0.95], "hand_l": [-0.1, -0.2, 1.0],
         "thigh_l": [0.24, -1.0, 0.45], "calf_l": [0.05, -1.0, -0.10], "foot_l": [0.2, -0.5, 0.85],
         "thigh_r": [-0.24, -1.0, -0.10], "calf_r": [-0.08, -1.0, -0.20], "foot_r": [-0.35, -0.5, 0.8],
-    }, turns={"spine_01": [([1, 0, 0], 8)], "spine_02": [([0, 1, 0], -12), ([1, 0, 0], 6)], "neck_01": [([1, 0, 0], 8)]}, fists="lr")
+    }, turns={"spine_01": [([1, 0, 0], 8)], "spine_02": [([0, 1, 0], -12), ([1, 0, 0], 6)], "neck_01": [([1, 0, 0], 8)]}, fists="lr", blow=blow)
     body(m, fig, "skin")
     shell(m, fig, "cloth2", 0.55, 0.735, 0.012, 0.11, relax=3)
     skirt(m, fig, "cloth2", hem=0.31, pleats=12, flare=1.25, depth=0.006)
     curls(m, fig, "hair", beard=0.085, seed=21)
     eyes(m, fig)
-    hand, d = fig.grip("r"), unit([0.20, 0.95, -0.45])
+    hand, d = fig.grip("r"), unit(np.array([0.20, 0.95, -0.45]) * (1 - k) + np.array([0.10, -0.10, 1.0]) * k)
     m.add(S.rod(hand - d * 0.10, hand + d * 0.30, 0.012), "wood")
     head = hand + d * 0.30
     side = unit(np.cross(d, [1, 0, 0]))
@@ -406,17 +417,18 @@ def hephaestus(m, scale=1.0, lift=0.0):
     tip = hand + np.array([-0.10, -0.03, 0.22])
     m.add(S.rod(hand - [0.01, -0.02, 0.06], tip, 0.008), "bronze")
     m.add(S.move(S.blade(0.26, 0.026, 0.012), tip, S.frame([-0.4, -0.05, 1], [0, 1, 0])), "glow", flat=True)
-    _stand(m, at, fig, scale, lift)
+    _stand(m, at, fig)
 
 
-def athena(m, scale=1.0, lift=0.0):
+def athena(m, k=0.0):
     at = m.mark()
+    blow = _blow(k, {"upperarm_r": [-0.70, 0.55, 0.15], "lowerarm_r": [-0.15, 1.0, 0.20]}, {})
     fig = Figure(female=True, muscle=0.6, aims={
         "upperarm_r": [-0.80, 0.22, 0.10], "lowerarm_r": [-0.20, 1.0, 0.25], "hand_r": [0.0, 1.0, 0.2],
         "upperarm_l": [0.55, -0.55, 0.55], "lowerarm_l": [0.05, 0.28, 0.95], "hand_l": [-0.2, 0.2, 0.95],
         "thigh_l": [0.10, -1.0, 0.22], "calf_l": [0.0, -1.0, -0.12], "foot_l": [0.1, -0.5, 0.85],
         "thigh_r": [-0.11, -1.0, -0.04], "calf_r": [-0.03, -1.0, -0.06], "foot_r": [-0.25, -0.5, 0.8],
-    }, fists="lr")
+    }, fists="lr", blow=blow)
     body(m, fig, "skin")
     shell(m, fig, "bronze", 0.60, 0.82, 0.012, 0.115, relax=2)
     skirt(m, fig, "cloth", top=0.62, hem=0.05, pleats=26, flare=1.30, depth=0.012)
@@ -426,39 +438,19 @@ def athena(m, scale=1.0, lift=0.0):
     eyes(m, fig, size=0.0065)
     spear(m, fig.grip("r"), [0.03, 1.0, 0.05], 1.25, 0.60, "gold")
     shield(m, fig.grip("l") + [0.02, 0.0, 0.03], [0.12, 0.12, 1.0], 0.21, "gold", "bronze", "gorgon")
-    _stand(m, at, fig, scale, lift)
+    _stand(m, at, fig)
 
 
-def hoplite(m, pose=0):
-    at = m.mark()
-    s = [1, -1, 0.45][pose]
-    fig = Figure(muscle=0.55, extra=[("torso/torso-vshape-incr", 0.6)], aims={
-        "upperarm_r": [-0.60, [-0.2, 0.25, -0.75][pose], [0.1, -0.2, 0.2][pose]], "lowerarm_r": [-0.05, [0.5, 0.8, 0.10][pose], 0.8], "hand_r": [0, 0.3, 1],
-        "upperarm_l": [0.50, -0.60, 0.60], "lowerarm_l": [-0.25, 0.35, 0.90], "hand_l": [-0.5, 0.2, 0.8],
-        "thigh_l": [0.10, -1.0, 0.45 * s], "calf_l": [0.02, -1.0, -0.12 - 0.40 * (s < 0)], "foot_l": [0.1, -0.5 - 0.4 * (s < 0), 0.85],
-        "thigh_r": [-0.10, -1.0, -0.45 * s], "calf_r": [-0.02, -1.0, -0.12 - 0.40 * (s > 0)], "foot_r": [-0.1, -0.5 - 0.4 * (s > 0), 0.85],
-    }, turns={"spine_01": [([1, 0, 0], 9)], "spine_02": [([0, 1, 0], -10 * s), ([1, 0, 0], 5)], "neck_01": [([0, 1, 0], 8 * s), ([1, 0, 0], -8)]}, fists="lr")
-    body(m, fig, "foe")
-    shell(m, fig, "bronze", 0.60, 0.80, 0.013, 0.115, relax=1)
-    skirt(m, fig, "foe_cloth", hem=0.36, pleats=16, flare=1.25, depth=0.007)
-    # Greaves
-    r = fig.rest
-    for side in "lr":
-        keep = (fig.weight(f"calf_{side}") > 0.6) & (r[:, 1] > 0.075) & (r[:, 1] < 0.285)
-        v = fig.verts + fig.normals(fig.verts) * 0.009
-        m.add((v, fig.faces(keep)), "bronze", thick=0.004)
-    helmet(m, fig, "bronze")
-    eyes(m, fig, "foe_eye", 0.010, 0.008)
-    if pose != 2:
-        spear(m, fig.grip("r"), [0.05, [0.35, 0.05][pose], 1.0], 1.2, 0.42)
-    else:
-        hand, d = fig.grip("r"), unit([0.0, 0.95, 0.55])
-        m.add(S.move(S.blade(0.42, 0.030, 0.008, tip=0.6), hand, S.frame(d, [1, 0, 0])), "bronze", flat=True)
-        m.add(S.rod(hand - d * 0.05, hand + d * 0.03, 0.011), "wood")
-    if pose != 1:
-        cape(m, fig, "crest", length=0.50, width=0.12, blow=(0.03 * s, 0.05, -0.24), role_hem="crest")
-    shield(m, fig.grip("l") + [0.0, 0.0, 0.03], [0.18, 0.10, 1.0], 0.20)
-    _stand(m, at, fig, np.array([1.12, 1.0, 1.12]))
+def gait(t, stride=0.45, lift=0.8, spread=0.10):
+    """Leg directions for one full step cycle, t in 0..1."""
+    out = {}
+    for side, x, p in (("l", 1, 0.0), ("r", -1, np.pi)):
+        a = 2 * np.pi * t + p
+        swing, up = np.sin(a), max(0.0, np.cos(a))
+        out[f"thigh_{side}"] = [x * spread, -1.0, stride * swing + 0.22 * lift * up]
+        out[f"calf_{side}"] = [x * spread * 0.4, -1.0, stride * 0.75 * swing - 0.10 - lift * up]
+        out[f"foot_{side}"] = [x * spread, -0.42 - 0.9 * up * lift - 0.35 * max(0.0, -swing), 0.85]
+    return out
 
 
 def fur(m, fig, keep, role, count, length, seed=0, down=0.7):
@@ -476,29 +468,30 @@ def fur(m, fig, keep, role, count, length, seed=0, down=0.7):
     m.add(m.join(parts), role, flat=False)
 
 
-def minotaur(m):
+def minotaur(m, t=0.0):
     at = m.mark()
+    sway = np.sin(2 * np.pi * t)
     big = [("torso/torso-vshape-incr", 1.0), ("torso/torso-muscle-pectoral-incr", 1.0), ("torso/torso-muscle-dorsi-incr", 1.0), ("stomach/stomach-tone-incr", 1.0)]
     for side in "lr":
         big += [(f"arms/{side}-upperarm-shoulder-muscle-incr", 1.0), (f"arms/{side}-upperarm-muscle-incr", 1.0), (f"arms/{side}-lowerarm-muscle-incr", 1.0), (f"legs/{side}-upperleg-muscle-incr", 1.0)]
     fig = Figure(muscle=1.25, extra=big, aims={
         "clavicle_r": [-1, 0.35, 0.1], "clavicle_l": [1, 0.1, 0.25],
-        "upperarm_r": [-0.75, 0.75, -0.10], "lowerarm_r": [0.10, 0.95, -0.30], "hand_r": [0.1, 1.0, 0.0],
-        "upperarm_l": [0.85, -0.25, 0.55], "lowerarm_l": [-0.05, 0.10, 1.0], "hand_l": [-0.1, 0.2, 1.0],
-        "thigh_l": [0.28, -1.0, 0.62], "calf_l": [0.04, -1.0, -0.28], "foot_l": [0.15, -0.6, 0.8],
-        "thigh_r": [-0.26, -1.0, -0.25], "calf_r": [-0.12, -1.0, -0.42], "foot_r": [-0.3, -0.7, 0.7],
+        "upperarm_r": [-0.75, 0.75, -0.10 + 0.18 * sway], "lowerarm_r": [0.10, 0.95, -0.30], "hand_r": [0.1, 1.0, 0.0],
+        "upperarm_l": [0.85, -0.35, 0.25 + 0.4 * sway], "lowerarm_l": [-0.05, -0.05, 1.0], "hand_l": [-0.1, 0.1, 1.0],
+        **gait(t, 0.50, 0.75, 0.24),
     }, turns={"spine_01": [([1, 0, 0], 12)], "spine_02": [([1, 0, 0], 12), ([0, 1, 0], -12)], "spine_03": [([1, 0, 0], 8)]}, fists="lr", curl=0.85)
     body(m, fig, "beast", without=("head",))
     skirt(m, fig, "foe_cloth", hem=0.34, pleats=14, flare=1.3, depth=0.008)
     h = fig.pos["head"] + [0, 0.005, 0.030]
-    b = lambda p, r: S.ball(h + np.array(p), r, 16, 12)
+    b = lambda p, r: S.ball(np.array(p), r, 16, 12)
     parts = [b([0, 0.045, 0.0], [0.075, 0.070, 0.085]), b([0, 0.035, 0.075], [0.055, 0.052, 0.085]), b([0, 0.008, 0.145], [0.045, 0.036, 0.045]), b([0, -0.018, 0.110], [0.036, 0.024, 0.065]),
              b([0, 0.0, -0.04], [0.085, 0.085, 0.08]), b([0, -0.05, -0.06], [0.10, 0.09, 0.09])]
     for x in (-1, 1):
         parts += [b([x * 0.042, 0.068, 0.062], [0.026, 0.017, 0.034]), b([x * 0.026, 0.018, 0.170], [0.018, 0.017, 0.018]), b([x * 0.05, 0.03, 0.03], [0.03, 0.04, 0.05])]
-        ear = S.move(S.ball([0, 0.055, 0], [0.024, 0.058, 0.012], 10, 8), h + [x * 0.070, 0.045, -0.005], S.along([x, -0.18, -0.15]))
+        ear = S.move(S.ball([0, 0.055, 0], [0.024, 0.058, 0.012], 10, 8), np.zeros(3) + [x * 0.070, 0.045, -0.005], S.along([x, -0.18, -0.15]))
         parts.append(ear)
-    m.add(m.fuse(parts, 0.0055, 6), "beast")
+    v, f = m.fuse(parts, 0.0055, 6)
+    m.add((v + h, f), "beast")
     for x in (-1, 1):
         path = [h + [x * a, y, z] for a, y, z in ((0.05, 0.088, 0.005), (0.11, 0.105, 0.0), (0.175, 0.110, 0.015), (0.225, 0.145, 0.040), (0.235, 0.205, 0.060), (0.205, 0.262, 0.070))]
         t = np.linspace(0, 5, 26)

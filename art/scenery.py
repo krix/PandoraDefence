@@ -1,7 +1,6 @@
 """Buildings, plants and ground pieces. One unit is one field of the game grid."""
 import numpy as np
 
-import figures
 import shapes as S
 from human import unit
 
@@ -44,77 +43,121 @@ def column(m, variant=0):
                 m.add(S.move(S.lathe([(0.055, -0.27), (0.06, 0.0), (0.055, 0.27)], 16), (x * 0.24, y + 0.065, 0), S.euler(90)), "marble")
 
 
-def pedestal(m, height=0.42):
-    m.add(S.lathe([(0.47, 0.0), (0.48, 0.02), (0.48, 0.07), (0.465, 0.085)], 64), "marble")
-    m.add(S.lathe([(0.41, 0.085), (0.42, 0.10), (0.42, 0.14), (0.40, 0.155), (0.365, 0.17)], 64), "marble")
-    m.add(S.lathe([(0.35, 0.165), (0.35, height - 0.07)], 96, _flutes(0.05, 24)), "marble")
-    m.add(S.lathe([(0.355, height - 0.085), (0.385, height - 0.07), (0.385, height - 0.05), (0.40, height - 0.035), (0.40, height), (0.37, height + 0.004)], 64), "marble")
-    v, f = S.tube([[np.sin(a) * 0.455, 0.092, np.cos(a) * 0.455] for a in np.linspace(0, 2 * np.pi, 72)], 0.013, 8)
-    m.add((v, f), "glow")
-    v, f = S.tube([[np.sin(a) * 0.39, height - 0.043, np.cos(a) * 0.39] for a in np.linspace(0, 2 * np.pi, 72)], 0.013, 8)
-    m.add((v, f), "gold")
+def base(m, level):
+    """Pedestal of a tower; it grows and gets richer with every level."""
+    h = BASE_HEIGHT[level]
+    m.add(S.lathe([(0.45, 0.0), (0.46, 0.02), (0.46, 0.06), (0.445, 0.075)], 56), "marble")
+    m.add(S.lathe([(0.40, 0.075), (0.41, 0.09), (0.41, 0.12), (0.39, 0.135), (0.355, 0.15)], 56), "marble")
+    m.add(S.lathe([(0.335, y) for y in (0.140, 0.156, 0.175, h * 0.55, h - 0.11, h - 0.09, h - 0.07)], 80, _flutes(0.05, 20)), "marble")
+    m.add(S.lathe([(0.34, h - 0.085), (0.37, h - 0.07), (0.37, h - 0.05), (0.385, h - 0.035), (0.385, h), (0.355, h + 0.004)], 56), "marble")
+    ring = lambda r, y, k, role: m.add(S.tube([[np.sin(a) * r, y, np.cos(a) * r] for a in np.linspace(0, 2 * np.pi, 56)], k, 7), role)
+    ring(0.375, h - 0.043, 0.012, "gold" if level > 1 else "bronze")
+    if level >= 2:
+        ring(0.435, 0.082, 0.014, "glow")
+        # Laurel wreath around the drum
+        for i in range(28):
+            a = i * 2 * np.pi / 28
+            for y in (-1, 1):
+                d = [np.cos(a) * 0.8, y * 0.5, -np.sin(a) * 0.8]
+                m.add(S.move(S.blade(0.085, 0.020, 0.006), [np.sin(a) * 0.345, h * 0.5 + 0.045, np.cos(a) * 0.345], S.frame(d, [np.sin(a), 0, np.cos(a)])), "gold")
+    if level >= 3:
+        ring(0.475, 0.022, 0.016, "gold")
+        for i in range(4):
+            a = i * np.pi / 2 + np.pi / 4
+            p = np.array([np.sin(a) * 0.44, 0.07, np.cos(a) * 0.44])
+            m.add(S.move(S.lathe([(0.035, 0), (0.022, 0.03), (0.016, 0.20), (0.022, 0.23), (0.060, 0.28), (0.064, 0.30), (0.052, 0.295)], 14), p), "gold")
+            m.add(S.move(S.lathe([(0.045, 0.285), (0.032, 0.33), (0.004, 0.41)], 9), p), "glow")
 
 
-def _tower(m, god, height=0.42, scale=1.0):
-    # Slightly stocky, so that the gods read well from the high game camera.
-    pedestal(m, height)
-    scale = np.array([1.72, 1.52, 1.72]) * scale
-    getattr(figures, god)(m, scale, height)
+BASE_HEIGHT = {1: 0.30, 2: 0.36, 3: 0.44}
 
 
-def zeus(m):
-    _tower(m, "zeus")
-
-
-def athena(m):
-    _tower(m, "athena")
-
-
-def artemis(m):
-    _tower(m, "artemis")
-
-
-def poseidon(m):
-    _tower(m, "poseidon")
-    # A ring of waves breaks around the pedestal.
-    n = 120
+def dress_poseidon(m):
+    n = 96
     rows = []
     a = np.linspace(0, 2 * np.pi, n, endpoint=False)
-    for r, y in ((0.40, 0.42), (0.47, 0.43), (0.53, 0.40), (0.56, 0.33), (0.55, 0.27)):
+    for r, y in ((0.40, 0.30), (0.47, 0.31), (0.53, 0.28), (0.56, 0.21), (0.55, 0.15)):
         crest = 0.035 * np.maximum(0, np.sin(a * 9 + r * 14)) ** 2
         rows.append(np.stack([np.sin(a) * (r + crest), np.full(n, y) + crest * 1.6, np.cos(a) * (r + crest)], 1))
     m.add(S.grid(np.array(rows), loop_u=True), "water", thick=0.012)
-    for i in range(9):
-        t = i * 2 * np.pi / 9
-        path = [[np.sin(t + s * 0.9) * (0.47 + 0.10 * np.sin(s * 3)), 0.40 + 0.34 * s - 0.24 * s ** 3, np.cos(t + s * 0.9) * (0.47 + 0.10 * np.sin(s * 3))] for s in np.linspace(0, 1.15, 14)]
-        m.add(S.tube(path, np.linspace(0.05, 0.004, 14), 8), "water")
+    for i in range(7):
+        t = i * 2 * np.pi / 7
+        path = [[np.sin(t + s * 0.9) * (0.47 + 0.10 * np.sin(s * 3)), 0.28 + 0.34 * s - 0.24 * s ** 3, np.cos(t + s * 0.9) * (0.47 + 0.10 * np.sin(s * 3))] for s in np.linspace(0, 1.15, 12)]
+        m.add(S.tube(path, np.linspace(0.05, 0.004, 12), 7), "water")
 
 
-def boreas(m):
-    _tower(m, "boreas", scale=0.95)
+def dress_boreas(m):
     rng = np.random.default_rng(4)
-    for i in range(34):
+    for i in range(30):
         a = i * 2.399
-        r = rng.uniform(0.36, 0.50)
-        k = rng.uniform(0.14, 0.42)
-        d = [np.sin(a) * 0.45, 1, np.cos(a) * 0.45]
+        r, k = rng.uniform(0.38, 0.48), rng.uniform(0.12, 0.34)
         v, f = S.lathe([(0.20 * k, 0), (0.24 * k, 0.55 * k), (0.004, k)], 6)
-        m.add(S.move((v, f), (np.sin(a) * r, rng.uniform(0.02, 0.40), np.cos(a) * r), S.along(d)), "ice", flat=True)
+        m.add(S.move((v, f), (np.sin(a) * r, rng.uniform(0.0, 0.24), np.cos(a) * r), S.along([np.sin(a) * 0.45, 1, np.cos(a) * 0.45])), "ice", flat=True)
 
 
-def hephaestus(m):
-    _tower(m, "hephaestus", scale=0.95)
-    y = 0.42
-    at = np.array([0.02, y, 0.40])
-    v, f = S.lathe([(0.13, -0.42), (0.12, -0.30), (0.075, -0.20), (0.07, 0.05), (0.09, 0.10)], 20)
-    m.add(S.move((v, f), at), "dark")
-    m.add(S.move(S.box((0.30, 0.10, 0.17), 0.018), at + [0, 0.16, 0]), "dark", flat=True)
-    m.add(S.move(S.lathe([(0.075, 0), (0.05, 0.11), (0.008, 0.20)], 14), at + [0.14, 0.175, 0], S.euler(0, 0, -90)), "dark")
+def dress_hephaestus(m):
     rng = np.random.default_rng(3)
     for i in range(16):
         a = i * 2 * np.pi / 16 + rng.uniform(-0.1, 0.1)
-        path = [[np.sin(a + 0.06 * np.sin(k * 2.0)) * r, h, np.cos(a + 0.06 * np.sin(k * 2.0)) * r] for k, (r, h) in enumerate(((0.36, 0.425), (0.408, 0.41), (0.41, 0.34), (0.375, 0.28), (0.365, 0.20), (0.43, 0.15), (0.49, 0.06)))]
-        m.add(S.tube(path[: rng.integers(4, 8)], rng.uniform(0.012, 0.024), 6), "lava")
+        path = [[np.sin(a + 0.06 * np.sin(k * 2.0)) * r, h, np.cos(a + 0.06 * np.sin(k * 2.0)) * r] for k, (r, h) in enumerate(((0.35, 0.305), (0.392, 0.29), (0.395, 0.24), (0.36, 0.20), (0.40, 0.14), (0.465, 0.05), (0.52, 0.01)))]
+        m.add(S.tube(path[: rng.integers(5, 8)], rng.uniform(0.014, 0.026), 6), "lava")
+
+
+def anvil(m):
+    v, f = S.lathe([(0.11, 0.0), (0.10, 0.06), (0.065, 0.10), (0.06, 0.20), (0.08, 0.24)], 18)
+    m.add((v, f), "dark")
+    m.add(S.move(S.box((0.27, 0.09, 0.15), 0.016), [0, 0.285, 0]), "dark", flat=True)
+    m.add(S.move(S.lathe([(0.065, 0), (0.045, 0.10), (0.008, 0.18)], 12), [0.13, 0.30, 0], S.euler(0, 0, -90)), "dark")
+
+
+def halo_a(m):
+    """Sunburst behind the statue."""
+    for i in range(16):
+        a = np.pi * 2 * i / 16
+        k = 0.24 if i % 2 else 0.15
+        m.add(S.move(S.blade(k, 0.018, 0.006), [np.sin(a) * 0.30, np.cos(a) * 0.30, 0], S.frame([np.sin(a), np.cos(a), 0], [0, 0, 1])), "gold")
+    m.add(S.tube([[np.sin(a) * 0.29, np.cos(a) * 0.29, 0] for a in np.linspace(0, 2 * np.pi, 56)], 0.013, 7), "glow")
+
+
+def halo_b(m):
+    """Double ring with stars behind the statue."""
+    for r, k, role in ((0.36, 0.012, "gold"), (0.30, 0.009, "glow")):
+        m.add(S.tube([[np.sin(a) * r, np.cos(a) * r, 0] for a in np.linspace(0, 2 * np.pi, 56)], k, 7), role)
+    for i in range(8):
+        a = np.pi * 2 * i / 8
+        for q in range(4):
+            b = a + q * np.pi / 2
+            m.add(S.move(S.blade(0.075, 0.016, 0.006), [np.sin(a) * 0.36, np.cos(a) * 0.36, 0], S.frame([np.sin(b), np.cos(b), 0], [0, 0, 1])), "glow")
+
+
+def shrine(m):
+    m.add(S.lathe([(0.47, 0.0), (0.48, 0.02), (0.47, 0.045), (0.44, 0.055)], 48), "marble")
+    for r in (0.41, 0.24):
+        m.add(S.tube([[np.sin(a) * r, 0.056, np.cos(a) * r] for a in np.linspace(0, 2 * np.pi, 48)], 0.014, 6), "glow")
+    for i in range(8):
+        a = i * np.pi / 4
+        m.add(S.move(S.blade(0.14, 0.022, 0.008), [np.sin(a) * 0.25, 0.056, np.cos(a) * 0.25], S.frame([np.sin(a), 0, np.cos(a)], [0, 1, 0])), "glow")
+
+
+def boulders(m, variant=0):
+    rng = np.random.default_rng(60 + variant)
+    for p, s in (((-0.08, 0.12, 0.0), 0.72), ((0.27, 0.06, 0.20), 0.42), ((0.18, 0.05, -0.26), 0.36)):
+        mark = m.mark()
+        rock(m, variant)
+        for part in m.parts[mark:]:
+            part["v"] = part["v"] @ S.euler(rng.uniform(-20, 20), rng.uniform(0, 360), 0).T
+        m.shift(mark, p, s)
+
+
+def rubble(m):
+    """Fallen column drums."""
+    for p, r, h, rot in (((-0.18, 0.0, -0.12), 0.20, 0.44, (3, 0, 5)), ((0.16, 0.17, 0.18), 0.17, 0.50, (0, 35, 90))):
+        mark = m.mark()
+        _shaft(m, r, r * 0.95, h, 0.0 if rot[2] < 45 else -h / 2, seed=int(r * 100), broken=rot[2] < 45, sides=64)
+        for part in m.parts[mark:]:
+            part["v"] = part["v"] @ S.euler(*rot).T
+        m.shift(mark, p)
+    m.add(S.move(S.box((0.34, 0.07, 0.34), 0.012), (0.24, 0.05, -0.24), S.euler(10, 25, 0)), "marble", flat=True)
 
 
 def gate(m):
@@ -227,7 +270,7 @@ def olive(m, variant=0):
         parts.append(S.tube(foot, [0.05, 0.035, 0.01], 8))
         _branch(parts, tips, np.array([np.sin(a + 2.4) * 0.03, 0.40, np.cos(a + 2.4) * 0.03]), unit([np.sin(a + 2.4) * 0.8, 0.8, np.cos(a + 2.4) * 0.8]), 0.045, 0.30, 1, rng)
     m.add(m.fuse(parts, 0.012, 2), "wood")
-    _leaves(m, tips, "leaf", 3400, 0.075, 0.21, rng)
+    _leaves(m, tips, "leaf", 2000, 0.095, 0.21, rng)
 
 
 def cypress(m):
@@ -235,14 +278,14 @@ def cypress(m):
     m.add(S.tube([[0, 0, 0], [0.01, 0.3, 0], [0, 1.5, 0]], [0.05, 0.04, 0.01], 8), "wood")
     centers = [[0.03 * np.sin(t * 40), 0.22 + 1.75 * t, 0.03 * np.cos(t * 40)] for t in np.linspace(0, 1, 40)]
     v, f = [], []
-    for i in range(2600):
+    for i in range(1500):
         t = rng.uniform(0, 1)
         r = 0.21 * np.sin(np.pi * min(1, t * 0.86 + 0.14)) ** 0.75 * rng.uniform(0.75, 1.05)
         a = rng.uniform(0, 2 * np.pi)
         p = np.array([np.sin(a) * r, 0.14 + 1.85 * t, np.cos(a) * r])
         d = unit([np.sin(a) * 0.35, 1, np.cos(a) * 0.35] + rng.normal(size=3) * 0.12)
         n = unit(np.cross(d, [np.sin(a), 0, np.cos(a)]))
-        k = rng.uniform(0.09, 0.16)
+        k = rng.uniform(0.12, 0.20)
         b = len(v)
         v += [p, p + d * k * 0.45 + n * k * 0.24, p + d * k, p + d * k * 0.45 - n * k * 0.24]
         f.append([b, b + 1, b + 2, b + 3])
@@ -251,7 +294,7 @@ def cypress(m):
 
 def rock(m, variant=0):
     rng = np.random.default_rng(40 + variant)
-    v, f = m.sphere(5)
+    v, f = m.sphere(4)
     for _ in range(26):
         n = unit(rng.normal(size=3))
         d = rng.uniform(0.62, 0.92)

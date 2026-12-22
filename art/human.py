@@ -91,11 +91,35 @@ def between(a, b):
 
 
 class Figure:
+    _shapes = {}
+
     """aims: bone -> world direction. turns: bone -> list of (axis, degrees). fists: hands to close."""
 
-    def __init__(self, female=False, muscle=1.0, extra=(), aims=None, turns=None, fists="lr", curl=1.0):
+    def __init__(self, female=False, muscle=1.0, extra=(), aims=None, turns=None, fists="lr", curl=1.0, blow=None, verts=None):
         base = Base.get()
         self.base = base
+        key = (female, muscle, tuple(extra))
+        if key not in Figure._shapes:
+            Figure._shapes[key] = self._shape(*key)
+        v = Figure._shapes[key]
+        self.rest = v
+        self.head_pos, self.tail_pos = {}, {}
+        for b in base.bones:
+            spec = base.rig[b]
+            for end, store in (("head", self.head_pos), ("tail", self.tail_pos)):
+                store[b] = v[base.joints[spec[end]["cube_name"]]].mean(0)
+        aims, turns = dict(aims or {}), dict(turns or {})
+        if blow:
+            k, goal, twists = blow
+            for b, d in goal.items():
+                aims[b] = unit(aims[b]) * (1 - k) + unit(d) * k
+            for b, deg in twists.items():
+                turns[b] = turns.get(b, []) + [([0, 1, 0], deg * k)]
+        self._pose(aims, turns, fists, curl)
+
+    @staticmethod
+    def _shape(female, muscle, extra):
+        base = Base.get()
         v = base.verts.copy()
         sex = "female" if female else "male"
         base.target(v, f"macrodetails/caucasian-{sex}-young", 1.0)
@@ -108,13 +132,7 @@ class Figure:
         low, high = v[body, 1].min(), v[body, 1].max()
         v[:, 1] -= low
         v /= high - low
-        self.rest = v
-        self.head_pos, self.tail_pos = {}, {}
-        for b in base.bones:
-            spec = base.rig[b]
-            for end, store in (("head", self.head_pos), ("tail", self.tail_pos)):
-                store[b] = v[base.joints[spec[end]["cube_name"]]].mean(0)
-        self._pose(aims or {}, turns or {}, fists, curl)
+        return v
 
     def _pose(self, aims, turns, fists, curl):
         base = self.base
