@@ -1,5 +1,5 @@
 extends SceneTree
-## Renders the box model as the program icon.
+## Renders the box model as the program icon and as the icons of the web app.
 ## godot -s tools/make_icon.gd (needs a display)
 
 
@@ -33,8 +33,18 @@ func _run() -> void:
 	cam.fov = 24
 	view.add_child(cam)
 	cam.look_at_from_position(Vector3(1.9, 2.3, 3.4), Vector3(0, 0.72, 0))
+	await _save(view, 256, "res://assets/icon.png")
+	await _save(view, 192, "res://web/icon-192.png")
+	await _save(view, 512, "res://web/icon-512.png")
+	# Android cuts this one into a circle, so it needs more space around the box.
+	cam.fov = 34
+	await _save(view, 512, "res://web/icon-maskable-512.png")
+	quit()
+
+
+func _save(view: SubViewport, size: int, path: String) -> void:
+	view.size = Vector2i(size, size)
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	view.get_texture().get_image().save_png("res://assets/icon.png")
-	quit()
+	view.get_texture().get_image().save_png(path)

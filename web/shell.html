@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Pandora Defence</title>
+<meta name="description" content="Tower Defence in der griechischen Mythologie: Bau ein Labyrinth aus Göttern und verteidige die Hoffnung in Pandoras Büchse.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#090d1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pandora">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #090d1a; color: #e9e4d6; font: 18px/1.5 system-ui, sans-serif; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#canvas { display: block; outline: none; touch-action: none; }
+#status, #turn { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 38%, #1b2747, #090d1a 65%); }
+#status img { width: 132px; height: 132px; border-radius: 28px; }
+#status progress { width: min(420px, 74vw); height: 10px; appearance: none; border: 0; border-radius: 5px; overflow: hidden; background: #17213a; }
+#status progress::-webkit-progress-bar { background: #17213a; }
+#status progress::-webkit-progress-value { background: #d9b36a; }
+#status progress::-moz-progress-bar { background: #d9b36a; }
+#text { min-height: 3em; max-width: 34em; white-space: pre-line; }
+#status button { font: inherit; padding: 12px 28px; color: inherit; background: #17213a; border: 1px solid #d9b36a; border-radius: 6px; }
+#turn { display: none; z-index: 2; font-size: 22px; }
+@media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Dein Browser kann dieses Spiel leider nicht anzeigen.</canvas>
+<div id="status">
+	<img src="icon-192.png" alt="">
+	<progress id="progress" value="0" max="1"></progress>
+	<div id="text">Spiel wird geladen</div>
+	<button id="again" hidden>Neu laden</button>
+</div>
+<div id="turn">Dreh dein Tablet bitte ins Querformat.</div>
+<script src="$GODOT_URL"></script>
+<script src="page.js"></script>
+<script>
+start($GODOT_CONFIG, $GODOT_THREADS_ENABLED);
+</script>
+</body>
+</html>

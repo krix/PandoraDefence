@@ -24,10 +24,18 @@ var _next_strike := 4.0
 var _measured := 0.0
 var _focused := true
 var _frames := 0
+## The simple renderer of browsers and very old graphics cards.
+var _simple := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+## Extra reduction of the 3D picture when even the lowest level is too slow.
+var _shrink := 1.0
+var _window_start := 0
+var _window_frames := 0
 
 
 func _ready() -> void:
 	_rng.seed = 7
+	if Web.is_tablet():
+		quality = 1
 	_light()
 	_floor()
 	_cliffs()
@@ -35,7 +43,7 @@ func _ready() -> void:
 	add_child(fx.motes(Color(1.0, 0.55, 0.28), 60, Vector3(9, 0.6, 5.5)))
 	var file := ConfigFile.new()
 	if file.load(SETTINGS_PATH) == OK:
-		quality = clampi(file.get_value("graphics", "quality", 2), 0, 2)
+		quality = clampi(file.get_value("graphics", "quality", quality), 0, 2)
 		automatic = file.get_value("graphics", "automatic", true)
 		frame_rate = file.get_value("graphics", "frame_rate", 60)
 	apply_quality()
@@ -46,6 +54,7 @@ func _ready() -> void:
 func choose_quality(level: int, by_player := true) -> void:
 	quality = level
 	automatic = automatic and not by_player
+	_shrink = 1.0
 	_save()
 	apply_quality()
 
@@ -79,13 +88,18 @@ func _notification(what: int) -> void:
 func apply_quality() -> void:
 	var view := get_viewport()
 	_env.ssao_enabled = quality >= 1
-	_env.volumetric_fog_enabled = quality >= 1
+	if not _simple:
+		_env.volumetric_fog_enabled = quality >= 1
 	view.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else Viewport.MSAA_2X
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	view.mesh_lod_threshold = [4.0, 2.5, 1.5][quality]
+	if _simple:
+		_env.ssao_enabled = false
+		_env.glow_enabled = quality >= 1
+		_sun.shadow_blur = 1.0
 	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW if quality < 2 else RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 50.0, 300.0)
 	RenderingServer.environment_set_volumetric_fog_volume_size(48 if quality < 2 else 64, 48)
-	RenderingServer.directional_shadow_atlas_set_size([2048, 2048, 4096][quality], true)
+	RenderingServer.directional_shadow_atlas_set_size(([1024, 2048, 2048] if _simple else [2048, 2048, 4096])[quality], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
 	_fit_resolution()
 
@@ -95,7 +109,8 @@ func _fit_resolution() -> void:
 	var view := get_viewport()
 	var height := float(DisplayServer.window_get_size().y)
 	var scaling := minf([0.7, 1.0, 1.0][quality], [900.0, 1080.0, 1440.0][quality] / maxf(height, 1.0))
-	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scaling < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	scaling *= _shrink
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scaling < 1.0 and not _simple else Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = scaling
 
 
@@ -113,8 +128,30 @@ func measure(delta: float) -> void:
 		_frames = 0
 		if rate < 50.0:
 			choose_quality(quality - 1, false)
-		else:
+		elif not Web.is_tablet():
 			automatic = false
+
+
+## Tablets get slower when they are warm, so they are watched during the game as well.
+func adapt() -> void:
+	if not automatic or not Web.is_tablet():
+		return
+	var now := Time.get_ticks_msec()
+	_window_frames += 1
+	if now - _window_start < 4000:
+		return
+	var rate := _window_frames * 1000.0 / (now - _window_start)
+	# Much longer than planned: the game was in the background.
+	var valid := now - _window_start < 6000 or rate < 15.0 and _window_frames > 20
+	_window_start = now
+	_window_frames = 0
+	if not valid or rate > 44.0:
+		return
+	if quality > 0:
+		choose_quality(quality - 1, false)
+	elif _shrink > 0.6:
+		_shrink *= 0.85
+		_fit_resolution()
 
 
 func _process(delta: float) -> void:
@@ -151,8 +188,8 @@ func _light() -> void:
 	_env.adjustment_enabled = true
 	_env.adjustment_contrast = 1.2
 	_env.adjustment_saturation = 1.2
-	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		# Very old graphics cards: no light from the sky, so a plain one has to do.
+	if _simple:
+		# No light from the sky, so a plain one has to do.
 		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		_env.ambient_light_color = Color("8090b0")
 		_env.ambient_light_energy = 1.0
@@ -208,7 +245,14 @@ func _floor() -> void:
 			if _rng.randf() < 0.13:
 				tufts.append(Transform3D(_spun(_rng.randf_range(0.6, 1.0)), _at(x + 0.48 * [-1, 1][_rng.randi() % 2], y + _rng.randf_range(-0.4, 0.4), -0.02)))
 	for i in 6:
-		Models.scatter(self, "tile%d" % i, tiles[i]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The simple renderer allows eight lamps per object, so the floor comes in four strips.
+		for strip in 4 if _simple else 1:
+			var part: Array[Transform3D] = []
+			for place: Transform3D in tiles[i]:
+				if not _simple or clampi(floori((place.origin.x / Defs.GRID_W + 0.5) * 4.0), 0, 3) == strip:
+					part.append(place)
+			if not part.is_empty():
+				Models.scatter(self, "tile%d" % i, part).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Models.scatter(self, "grass", tufts, 0.03).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var soil := MeshInstance3D.new()
 	var box := BoxMesh.new()

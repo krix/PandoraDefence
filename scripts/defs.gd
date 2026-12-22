@@ -97,7 +97,7 @@ const FOES := {
 	"minotaur": {"name": "Minotauros", "hp": 620.0, "speed": 0.85, "gold": 70, "hope": 8, "size": 1.45, "color": Color("8a3b2a"), "boss": true, "heavy": true,
 		"trait": "Boss: Rennt durch Säulen hindurch und zertrümmert sie. Nur Türme halten ihn auf."},
 	"medusa": {"name": "Medusa", "hp": 950.0, "speed": 0.75, "gold": 100, "hope": 8, "size": 1.35, "color": Color("5fae6a"), "boss": true, "heavy": true, "hide": true,
-		"trait": "Boss: Ihr Blick versteinert Türme, ein Klick befreit sie. Dicke Haut: Stufe 1 richtet nur halben Schaden an."},
+		"trait": "Boss: Ihr Blick versteinert Türme, Antippen befreit sie. Dicke Haut: Stufe 1 richtet nur halben Schaden an."},
 	"hydra": {"name": "Hydra", "hp": 1600.0, "speed": 0.62, "gold": 200, "hope": 20, "size": 1.7, "color": Color("3f8f6d"), "boss": true, "heavy": true, "hide": true,
 		"trait": "Boss: Heilt sich und lässt Köpfe nachwachsen, Feuer stoppt beides. Dicke Haut: Stufe 1 richtet nur halben Schaden an."},
 }

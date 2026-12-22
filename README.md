@@ -19,6 +19,17 @@ Projektordner in Godot 4.8 öffnen und F5 drücken. Windows-Version bauen (Expor
     godot --headless --import
     godot --headless --export-release Windows build/PandoraDefence/PandoraDefence.exe
 
+## Tablet-Version (PWA)
+
+Dasselbe Spiel läuft als Web-App auf Tablets, abgestimmt auf Android mit Chrome. Bauen (Web-Exportvorlagen müssen installiert sein) und am PC ausprobieren:
+
+    python3 tools/build_web.py --serve
+
+Der Ordner `build/web` besteht nur aus einfachen Dateien und kommt auf einen beliebigen Webspace mit HTTPS. Ohne HTTPS lässt sich die App nicht installieren. Beim ersten Start lädt sie rund 57 MB, danach startet sie ohne Internet. Eine neue Version lädt im Hintergrund und gilt ab dem nächsten Start.
+
+- **Bedienung:** Turm antippen und den Finger auf dem Feld heben oder die Karte aufs Feld ziehen. Zwei Finger zoomen und verschieben. Die Touch-Oberfläche erscheint auf Tablets sofort, sonst bei der ersten Berührung.
+- **Grafik:** Browser nutzen den einfacheren Compatibility-Renderer, also ohne Nebel und Umgebungsverdeckung. Fällt die Bildrate, senkt das Spiel die Qualität von selbst.
+
 ## Aufbau
 
 | Ort | Inhalt |
@@ -30,6 +41,7 @@ Projektordner in Godot 4.8 öffnen und F5 drücken. Windows-Version bauen (Expor
 | `scripts/models.gd`, `scripts/looks.gd` | Setzt Figuren zusammen, Farben und Oberflächen |
 | `scripts/stage.gd` | Insel, Meer, Licht, Gewitter und Grafikstufen |
 | `scripts/fx.gd`, `shaders/` | Kampfeffekte und Shader |
+| `web/`, `scripts/web.gd` | Webseite um das Spiel, Offline-Speicher und Verbindung zum Browser |
 | `tools/make_audio.py` | Erzeugt Musik und Geräusche |
 | `art/` | Baut die 3D-Modelle in `assets/models`: erst `build_models.py` mit Blender (`bpy`), dann `pack_models.gd` mit Godot |
 
@@ -37,6 +49,7 @@ Projektordner in Godot 4.8 öffnen und F5 drücken. Windows-Version bauen (Expor
 
     godot --headless -s tests/test_rules.gd     # Spielregeln
     godot -s tests/test_input.gd                # Maus und Tastatur
+    godot --rendering-driver opengl3 -s tests/test_touch.gd   # Finger
     tools/balance.sh 12                         # Bots spielen ganze Läufe
     tools/tour.sh /tmp/bilder 1 7               # Bilder aus Welle 7
 

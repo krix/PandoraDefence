@@ -17,10 +17,14 @@ const CLOAKS := {
 }
 
 static var _sky: Sky
+## Keeps every mesh once loaded, so that no figure has to be unpacked twice.
+static var _meshes: Dictionary[String, Mesh] = {}
 
 
 static func mesh(id: String) -> Mesh:
-	return load(PATH % id)
+	if not _meshes.has(id):
+		_meshes[id] = load(PATH % id)
+	return _meshes[id]
 
 
 static func put(parent: Node3D, id: String, key := "", changes := {}, sway := 0.0, ghost := false) -> MeshInstance3D:

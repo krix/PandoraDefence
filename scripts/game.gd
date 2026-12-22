@@ -5,6 +5,10 @@ const STEP := 1.0 / 60.0
 const FOE_SCALE := 1.25
 const SPEEDS: Array[float] = [1.0, 2.0, 3.0]
 const SAVE_PATH := "user://records.cfg"
+const ZOOM_IN := 0.45
+## A finger that travels less than this has tapped, in interface units.
+const TAP_SLOP := 22.0
+const NOWHERE := Vector2(-1, -1)
 const COMBO_TEXT := {
 	"overload": ["ÜBERLADEN", Color("ffe27a"), "Nass + Blitz: Überladung verdoppelt den Schaden."],
 	"freeze": ["GEFROREN", Color("bfe9ff"), "Nass + Kälte: Der Gegner gefriert und steht still."],
@@ -26,11 +30,23 @@ var selected: Sim.Tower
 var hover := Vector2i(-1, -1)
 var best_wave := 0
 var wins := 0
+## True on tablets and phones, and as soon as a finger touches the screen.
+var touch := false
 
 var _accumulator := 0.0
 var _slow_motion := 0.0
 var _camera := Camera3D.new()
 var _camera_zoom := 1.0
+## Where the camera looks, relative to the middle of the board.
+var _camera_pan := Vector2.ZERO
+var _camera_target := Vector3.ZERO
+var _camera_offset := Vector3.ZERO
+## Fingers on the board: index -> position.
+var _fingers: Dictionary[int, Vector2] = {}
+var _finger_from := NOWHERE
+var _finger_moved := false
+## Where a finger shows a building or a spell, else NOWHERE.
+var _aim_at := NOWHERE
 var _world := Node3D.new()
 var _grid_glow := 0.0
 var _path_node := MeshInstance3D.new()
@@ -80,7 +96,53 @@ func _ready() -> void:
 	ui.game = self
 	add_child(ui)
 	_new_sim()
+	if Web.is_tablet():
+		use_touch()
+	Web.listen(_on_back, _on_hide)
 	ui.show_title()
+	_warm_up()
+
+
+## Larger interface, no hints about mouse and keys.
+func use_touch() -> void:
+	if touch:
+		return
+	touch = true
+	get_window().content_scale_factor = 1.25
+	ui.use_touch()
+
+
+## Loads all figures and shows every kind of surface once under the floor.
+## Otherwise a browser stops for a moment when something appears for the first time.
+func _warm_up() -> void:
+	if not OS.has_feature("web"):
+		return
+	var stand := Node3D.new()
+	stand.position.y = -0.6
+	stand.scale = Vector3.ONE * 0.3
+	add_child(stand)
+	stand.add_child(Models.tower("poseidon", 1, "", true))
+	stand.add_child(fx.fire())
+	stand.add_child(fx.scorch(0.5))
+	stand.add_child(fx.disc(0.5, Color.WHITE))
+	var below := Vector3(0, -0.6, 0)
+	fx.burst(below, Color.WHITE, 2, 0.1, 0.2, true)
+	fx.tide(below, 0.3, 0.3, 0.2)
+	fx.star(below, 0.1, Color.WHITE)
+	fx.text(below, "0", Color.TRANSPARENT, 34, 0.2)
+	for type: String in Defs.FOES:
+		await get_tree().process_frame
+		var figure := Models.foe(type)
+		stand.add_child(figure)
+		var body: MeshInstance3D = figure.get_node("body")
+		if type == "satyr":
+			body.material_override = Looks.material(body.mesh, "gone", {}, 0.0, true)
+	for type: String in Defs.TOWERS:
+		for level in [1, 2, 3]:
+			await get_tree().process_frame
+			stand.add_child(Models.tower(type, level, "" if level < 3 or type == "column" else "a"))
+	await get_tree().process_frame
+	stand.queue_free()
 
 
 # --- World setup -------------------------------------------------------------
@@ -92,6 +154,8 @@ func _new_sim(run_seed := 0) -> void:
 	build_type = ""
 	spell = ""
 	paused = false
+	_camera_zoom = 1.0
+	_camera_pan = Vector2.ZERO
 	_slow_motion = 0.0
 	_accumulator = 0.0
 	for child in _world.get_children():
@@ -146,7 +210,9 @@ func to_world(p: Vector2, height := 0.0) -> Vector3:
 
 
 func _mouse_grid() -> Vector2:
-	var mouse := get_viewport().get_mouse_position()
+	if touch and _aim_at == NOWHERE:
+		return Vector2(-100, -100)
+	var mouse := _aim_at if touch else get_viewport().get_mouse_position()
 	var from := _camera.project_ray_origin(mouse)
 	var dir := _camera.project_ray_normal(mouse)
 	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(from, dir)
@@ -177,6 +243,8 @@ func _process(delta: float) -> void:
 	_box.get_node("lamp").light_energy = 2.0 + sin(_time * 7.0) * 0.2 + sin(_time * 11.3) * 0.15
 	if in_menu:
 		stage.measure(delta)
+	elif not paused:
+		stage.adapt()
 	ui.update_hud()
 
 
@@ -185,17 +253,48 @@ func _update_camera(delta: float) -> void:
 	var sway := Vector2.ZERO
 	if in_menu:
 		sway = Vector2(sin(_time * 0.15) * 3.0, cos(_time * 0.12) * 1.0)
-	else:
+	elif not touch:
 		var view := get_viewport().get_visible_rect().size
 		sway = (get_viewport().get_mouse_position() / view - Vector2(0.5, 0.5)).clampf(-0.5, 0.5) * 0.5
-	var target := Vector3(sway.x * 0.5, 0, 0.75)
-	var offset := Vector3(sway.x, 17.2, 14.6 + sway.y) * _camera_zoom * (1.0 if not in_menu else 0.9)
-	var goal := target + offset
-	_camera.position = goal if _camera.position == Vector3.ZERO else _camera.position.lerp(goal, 1.0 - exp(-delta * 5.0))
-	_camera.look_at(target)
+	var target := Vector3(sway.x * 0.5 + _camera_pan.x, 0, 0.75 + _camera_pan.y)
+	var offset := (_camera_arm() + Vector3(sway.x, 0, sway.y)) * _camera_zoom * (1.0 if not in_menu else 0.9)
+	# Game time may run fast, slow or not at all; fingers want an answer at once.
+	var follow := 1.0 - exp(-delta / maxf(Engine.time_scale, 0.0001) * 18.0) if touch and not in_menu else 1.0 - exp(-delta * 5.0)
+	if _camera_offset == Vector3.ZERO:
+		follow = 1.0
+	_camera_target = _camera_target.lerp(target, follow)
+	_camera_offset = _camera_offset.lerp(offset, follow)
+	_camera.position = _camera_target + _camera_offset
+	_camera.look_at(_camera_target)
 	var s := fx.shake * fx.shake * 0.35
 	_camera.h_offset = randf_range(-s, s)
 	_camera.v_offset = randf_range(-s, s)
+
+
+## From the target to the camera. Screens narrower than 16:9 need more distance to show the whole board.
+func _camera_arm() -> Vector3:
+	var view := get_viewport().get_visible_rect().size
+	return Vector3(0, 17.2, 14.6) * maxf(1.0, 16.0 / 9.0 / (view.x / view.y))
+
+
+## Point on the ground under a place on the screen, seen from the target at zoom 1.
+func _ground_under(at: Vector2) -> Vector2:
+	var arm := _camera_arm()
+	var ray := _camera.project_ray_normal(at)
+	if ray.y > -0.01:
+		return Vector2.ZERO
+	var p := arm + ray * (arm.y / -ray.y)
+	return Vector2(p.x, p.z)
+
+
+## Moves and zooms so that the ground stays under the fingers.
+func _drag_camera(from: Vector2, to: Vector2, pinch := 1.0) -> void:
+	var zoom := clampf(_camera_zoom / pinch, ZOOM_IN, 1.0)
+	var pan := _camera_pan + _ground_under(from) * _camera_zoom - _ground_under(to) * zoom
+	# At full view there is nothing to move, close up every corner can be reached.
+	var room := Vector2(Defs.GRID_W, Defs.GRID_H) * 0.5 * clampf((1.0 - zoom) * 1.6, 0.0, 1.0)
+	_camera_zoom = zoom
+	_camera_pan = pan.clamp(-room, room)
 
 
 func _meshes(node: Node) -> Array[MeshInstance3D]:
@@ -431,7 +530,7 @@ func _draw_path(extra := Vector2i(-1, -1)) -> void:
 func _update_hover() -> void:
 	var g := _mouse_grid()
 	hover = Vector2i(g.round())
-	var over_ui := ui.mouse_over_panel()
+	var over_ui := ui.covers(_aim_at) if touch else ui.mouse_over_panel()
 	var building := build_type != "" and not over_ui and sim.in_grid(hover) and not in_menu
 	_grid_glow = move_toward(_grid_glow, 1.0 if build_type != "" else 0.0, 0.08)
 	stage.grid_material.set_shader_parameter("grid_glow", _grid_glow)
@@ -464,6 +563,8 @@ func _update_hover() -> void:
 	else:
 		_clear_ghost()
 		_ghost_ring.visible = false
+	if touch and _aim_at != NOWHERE and over_ui:
+		_ghost_ring.visible = false
 	ui.show_build_hint(problem, sim.path_cells(hover).size() - sim.path_cells().size() if building and problem == "" else 0, building)
 	_select_ring.visible = selected != null
 	if selected != null:
@@ -484,14 +585,142 @@ func _clear_ghost() -> void:
 		_draw_path()
 
 
+## Fingers that started on the board stay with it, wherever they go.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		use_touch()
+		if not event.pressed and _fingers.has(event.index):
+			_lift_finger(event)
+			get_viewport().set_input_as_handled()
+		elif not event.pressed and ui.carried != "":
+			_drop_card(event)
+	elif event is InputEventScreenDrag:
+		if _fingers.has(event.index):
+			_move_finger(event)
+			get_viewport().set_input_as_handled()
+		elif ui.carried != "" and event.index == 0:
+			_carry_card(event)
+
+
+func _put_finger(event: InputEventScreenTouch) -> void:
+	_fingers[event.index] = event.position
+	if _fingers.size() == 1:
+		_finger_from = event.position
+		_finger_moved = false
+		if build_type != "" or spell != "":
+			_aim_at = event.position
+	else:
+		# A second finger means moving the camera, not building.
+		_finger_moved = true
+		_aim_at = NOWHERE
+
+
+func _move_finger(event: InputEventScreenDrag) -> void:
+	var before := _fingers[event.index]
+	if _fingers.size() == 1:
+		if event.position.distance_to(_finger_from) > TAP_SLOP:
+			_finger_moved = true
+		if _aim_at != NOWHERE:
+			_aim_at = event.position
+		elif _finger_moved:
+			_drag_camera(before, event.position)
+	elif _fingers.size() == 2:
+		for index in _fingers:
+			if index != event.index:
+				var other := _fingers[index]
+				var pinch := event.position.distance_to(other) / maxf(before.distance_to(other), 1.0)
+				_drag_camera((before + other) / 2, (event.position + other) / 2, pinch)
+	_fingers[event.index] = event.position
+
+
+func _lift_finger(event: InputEventScreenTouch) -> void:
+	_fingers.erase(event.index)
+	if not _fingers.is_empty() or in_menu or ui.modal_open() or event.canceled:
+		_aim_at = NOWHERE
+		return
+	if _aim_at != NOWHERE:
+		_aim_at = event.position
+		_release_aim()
+	elif not _finger_moved:
+		_tap(event.position)
+
+
+## Builds or casts where the finger was lifted. Lifting it over the interface calls it off.
+func _release_aim() -> void:
+	if not ui.covers(_aim_at):
+		hover = Vector2i(_mouse_grid().round())
+		_on_click(false)
+	_aim_at = NOWHERE
+
+
+## Cards can also be dragged onto the board.
+func _carry_card(event: InputEventScreenDrag) -> void:
+	if _aim_at == NOWHERE and not ui.covers(event.position):
+		if build_type != ui.carried:
+			pick_build(ui.carried)
+	if _aim_at != NOWHERE or not ui.covers(event.position):
+		_aim_at = event.position
+
+
+func _drop_card(event: InputEventScreenTouch) -> void:
+	ui.carried = ""
+	if _aim_at == NOWHERE:
+		return
+	_aim_at = event.position
+	_release_aim()
+	build_type = ""
+
+
+## Statues are taller than their cell, so a tap counts for the figure it hits.
+func _tap(at: Vector2) -> void:
+	var found: Sim.Tower
+	var nearest := 46.0
+	for t: Sim.Tower in sim.towers.values():
+		var foot := _camera.unproject_position(to_world(Vector2(t.cell), 0.1))
+		var head := _camera.unproject_position(to_world(Vector2(t.cell), 1.2))
+		var gap := Geometry2D.get_closest_point_to_segment(at, foot, head).distance_to(at) * _camera_zoom
+		if gap < nearest:
+			nearest = gap
+			found = t
+	if found != null and found.petrified > 0.0:
+		sim.free_tower(found)
+	select(found)
+
+
+## The back gesture of the tablet does what Esc does. False lets the browser leave the game.
+func _on_back() -> bool:
+	if in_menu:
+		return ui.can_close() and ui.close_modal()
+	if not ui.modal_open() and (build_type != "" or spell != "" or selected != null):
+		cancel()
+	elif sim.phase == Sim.Phase.BUILD or sim.phase == Sim.Phase.WAVE:
+		ui.toggle_menu()
+	return true
+
+
+## Nobody should lose hope while the tablet shows another app.
+func _on_hide() -> void:
+	_fingers.clear()
+	_aim_at = NOWHERE
+	if sim.phase == Sim.Phase.WAVE and not in_menu:
+		paused = true
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed and not in_menu and not ui.modal_open():
+			_put_finger(event)
+		return
+	# Every touch also arrives as a mouse click, which only the interface needs.
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		_on_key(event)
 	elif event is InputEventMouseButton and event.pressed and not in_menu and not ui.modal_open():
 		match event.button_index:
 			MOUSE_BUTTON_LEFT: _on_click(event.shift_pressed)
 			MOUSE_BUTTON_RIGHT: cancel()
-			MOUSE_BUTTON_WHEEL_UP: _camera_zoom = maxf(0.6, _camera_zoom - 0.06)
+			MOUSE_BUTTON_WHEEL_UP: _camera_zoom = maxf(ZOOM_IN if touch else 0.6, _camera_zoom - 0.06)
 			MOUSE_BUTTON_WHEEL_DOWN: _camera_zoom = minf(1.15, _camera_zoom + 0.06)
 
 
@@ -793,7 +1022,7 @@ func _on_event(what: StringName, data: Dictionary) -> void:
 		&"petrified":
 			var t: Sim.Tower = data.tower
 			fx.ribbon(PackedVector3Array([_foe_pos(data.foe, 0.95), to_world(Vector2(t.cell), 1.1)]), 0.16, Color("a8ff3a"), Color("f4ffd0"), 1.8, 0.6)
-			fx.text(to_world(Vector2(t.cell), 1.4), "Klick mich frei!", Color("d9ffb0"), 48, 1.8)
+			fx.text(to_world(Vector2(t.cell), 1.4), "Tippe mich frei!" if touch else "Klick mich frei!", Color("d9ffb0"), 48, 1.8)
 			_petrify(t, true)
 			sfx.play("petrify")
 		&"freed":

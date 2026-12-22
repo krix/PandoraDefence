@@ -53,6 +53,15 @@ var _banner: VBoxContainer
 var _vignette: ShaderMaterial
 var _modal: Control
 var _modal_closable := false
+## Tower card under the finger, "" if none.
+var carried := ""
+## Areas where a touch is meant for the interface and not for the board.
+var _blocks: Array[Control] = []
+var _bar: PanelContainer
+var _magic: PanelContainer
+var _top_right: HBoxContainer
+var _cancel: Button
+var _card_keys: Array[Label] = []
 var _volumes := {"Music": 0.8, "Effects": 0.9}
 
 
@@ -78,6 +87,27 @@ func _ready() -> void:
 	_build_bottom()
 	_build_side()
 	_build_messages()
+	_blocks = [_hope.get_parent().get_parent().get_parent(), _wave.get_parent().get_parent(), _top_right, _bar, _magic, _start, _cancel, _selection]
+
+
+## Moves everything within reach of the thumbs and drops the hints about keys.
+## The start button and the spells share the lower right corner, as they never matter at the same time.
+func use_touch() -> void:
+	_pin(_bar, Vector2(0, 1), Vector2(20, -18))
+	_pin(_magic, Vector2(1, 1), Vector2(-20, -18))
+	_pin(_info, Vector2(0, 1), Vector2(20, -200))
+	_start.custom_minimum_size = Vector2(320, 120)
+	for b: Button in _top_right.get_children():
+		b.custom_minimum_size.y = 64
+	for key in _card_keys:
+		key.hide()
+	for b: Button in _spells.values():
+		b.custom_minimum_size = Vector2(124, 100)
+	_root.theme.set_font_size("font_size", "PopupMenu", 26)
+	_root.theme.set_constant("v_separation", "PopupMenu", 22)
+	_root.theme.set_constant("h_separation", "PopupMenu", 14)
+	if game.in_menu and _modal != null and not _modal_closable:
+		show_title()
 
 
 # --- Building blocks ---------------------------------------------------------
@@ -235,6 +265,7 @@ func _build_top() -> void:
 	boss.add_child(_boss_bar)
 
 	var right := _hbox(8)
+	_top_right = right
 	_hud.add_child(right)
 	_pin(right, Vector2(1, 0), Vector2(-20, 20))
 	_pause = _button("Pause", func() -> void: game.toggle_pause(), 22, Vector2(110, 52))
@@ -248,6 +279,7 @@ func _build_top() -> void:
 
 func _build_bottom() -> void:
 	var bar := PanelContainer.new()
+	_bar = bar
 	_hud.add_child(bar)
 	_pin(bar, Vector2(0.5, 1), Vector2(0, -18))
 	var row := _hbox(8)
@@ -274,6 +306,7 @@ func _build_bottom() -> void:
 
 	# Favor and spells.
 	var magic := PanelContainer.new()
+	_magic = magic
 	_hud.add_child(magic)
 	_pin(magic, Vector2(0, 1), Vector2(20, -18))
 	var v := _vbox(8)
@@ -307,12 +340,18 @@ func _build_bottom() -> void:
 	_hud.add_child(_start)
 	_pin(_start, Vector2(1, 1), Vector2(-20, -18))
 
+	_cancel = _button("Abbrechen", func() -> void: game.cancel(), 24, Vector2(200, 64))
+	_hud.add_child(_cancel)
+	_pin(_cancel, Vector2(1, 1), Vector2(-20, -212))
+	_cancel.hide()
+
 
 func _build_card(type: String, key: int) -> Button:
 	var def: Dictionary = Defs.TOWERS[type]
 	var b := _button("", func() -> void: game.pick_build(type), 18, Vector2(108, 140))
 	b.mouse_entered.connect(func() -> void: _hovered_card = type)
 	b.mouse_exited.connect(func() -> void: _hovered_card = "")
+	b.button_down.connect(func() -> void: carried = type if game.touch else "")
 	var icon := TextureRect.new()
 	icon.texture = _render_icon(type)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -335,6 +374,7 @@ func _build_card(type: String, key: int) -> Button:
 	var number := _label(str(key), 16, MUTED, BOLD_FONT)
 	b.add_child(number)
 	number.position = Vector2(8, 3)
+	_card_keys.append(number)
 	_cards[type] = b
 	return b
 
@@ -413,6 +453,8 @@ func update_hud() -> void:
 	else:
 		_wave_info.text = "Weg der Gegner: %d Felder" % sim.path_length()
 	_start.visible = sim.phase == Sim.Phase.BUILD
+	_magic.visible = fighting or not game.touch
+	_cancel.visible = game.touch and (game.build_type != "" or game.spell != "") and _modal == null
 	_pause.text = "Weiter" if game.paused else "Pause"
 	_pause.disabled = not fighting
 	_speed.text = "%dx" % game.SPEEDS[game.speed_index]
@@ -423,7 +465,8 @@ func update_hud() -> void:
 		_cards[type].modulate = Color(1.35, 1.25, 1.0) if game.build_type == type else Color.WHITE if sim.gold >= cost else Color(0.62, 0.62, 0.68)
 	for id: String in _spells:
 		var s: Dictionary = Defs.SPELLS[id]
-		_spells[id].text = "%s  %s\n%d Gunst" % [s.key, s.name.replace("Sand des Kronos", "Kronos"), sim.spell_cost(id)]
+		var key: String = "" if game.touch else s.key + "  "
+		_spells[id].text = "%s%s\n%d Gunst" % [key, s.name.replace("Sand des Kronos", "Kronos"), sim.spell_cost(id)]
 		_spells[id].disabled = not fighting or sim.favor < sim.spell_cost(id)
 		_spells[id].modulate = Color(1.4, 1.3, 1.0) if game.spell == id else Color.WHITE
 	_update_upgrades()
@@ -442,7 +485,9 @@ func update_hud() -> void:
 
 
 func _update_info() -> void:
-	var id: String = _hovered_card if _hovered_card != "" else game.build_type
+	var id: String = _hovered_card if _hovered_card != "" and not game.touch else game.build_type
+	if game.touch and game.spell != "":
+		id = "spell:" + game.spell
 	_info.visible = id != "" and _modal == null
 	if id == "" or _info.get_meta("id", "") == id:
 		return
@@ -464,7 +509,22 @@ func show_build_hint(problem: String, longer: int, visible_now: bool) -> void:
 		return
 	_hint.text = problem if problem != "" else "Weg +%d Felder" % longer
 	_hint.add_theme_color_override("font_color", Color("ff8a75") if problem != "" else Color("9fe8ff"))
-	_hint.position = _root.get_local_mouse_position() + Vector2(26, -46)
+	if game.touch:
+		# Above the finger, where the hand does not cover it.
+		var at: Vector2 = game._aim_at + Vector2(-_hint.size.x / 2, -150)
+		_hint.position = at.clamp(Vector2(20, 100), _root.size - _hint.size - Vector2(20, 20))
+	else:
+		_hint.position = _root.get_local_mouse_position() + Vector2(26, -46)
+
+
+## True when a finger at this place touches the interface.
+func covers(at: Vector2) -> bool:
+	if _modal != null:
+		return true
+	for block in _blocks:
+		if block.is_visible_in_tree() and block.get_global_rect().has_point(at):
+			return true
+	return false
 
 
 func mouse_over_panel() -> bool:
@@ -492,6 +552,7 @@ func _rebuild_next() -> void:
 		medal.count = sim.boons[id]
 		medal.custom_minimum_size = Vector2(44, 44)
 		medal.tooltip_text = "%s\n%s" % [b.name, b.desc]
+		medal.gui_input.connect(_explain.bind("%s: %s" % [b.name, b.desc]))
 		_medals.add_child(medal)
 	_next_list.visible = sim.phase == Sim.Phase.BUILD or sim.phase == Sim.Phase.BOON
 	if not _next_list.visible:
@@ -509,6 +570,7 @@ func _rebuild_next() -> void:
 			var chip := _label("%d× %s" % [totals[type], def.name], 22, Color("ff9a7a") if def.has("boss") else def.color.lightened(0.45), BOLD_FONT)
 			chip.tooltip_text = def.trait
 			chip.mouse_filter = Control.MOUSE_FILTER_STOP
+			chip.gui_input.connect(_explain.bind("%s: %s" % [def.name, def.trait]))
 			row.add_child(chip)
 			# The first time a foe shows up, its trait is spelled out.
 			if not _met_foes.has(type):
@@ -523,6 +585,12 @@ func _rebuild_next() -> void:
 	_shrink.call_deferred(_wave.get_parent().get_parent())
 
 
+## Fingers cannot hover, so a tap shows what the tooltip says.
+func _explain(event: InputEvent, content: String) -> void:
+	if event is InputEventScreenTouch and event.pressed:
+		toast(content)
+
+
 func _shrink(panel: Control) -> void:
 	panel.reset_size()
 
@@ -533,6 +601,7 @@ func rebuild_selection() -> void:
 	_damage_label = null
 	var t: Sim.Tower = game.selected
 	_selection.visible = t != null
+	_medals.show()
 	if t == null:
 		return
 	var sim: Sim = game.sim
@@ -549,23 +618,28 @@ func rebuild_selection() -> void:
 		_selection_box.add_child(_label("Treffer: %d   Pro Sekunde: %.1f" % [s.dmg, s.dmg / s.cd], 20))
 		_damage_label = _label("", 20)
 		_selection_box.add_child(_damage_label)
-		_selection_box.add_child(_paragraph(t.def.combo, 330, 19, Color("9fe8ff")))
+		# With two blessings to choose from, a tablet has no room to spare.
+		if not (game.touch and t.level == 2):
+			_selection_box.add_child(_paragraph(t.def.combo, 330, 19, Color("9fe8ff")))
 	if s.aura > 0.0:
 		_selection_box.add_child(_label("Von Athene gestärkt", 19, Defs.TOWERS.athena.color))
 	if sim.shrines.has(t.cell):
 		_selection_box.add_child(_paragraph("%s: %s" % [Defs.SHRINES[sim.shrines[t.cell]].name, Defs.SHRINES[sim.shrines[t.cell]].desc], 330, 19, Color("ffc89a")))
 	if sim.upgrade_cost(t) > 0:
 		if t.level == 1:
-			_selection_box.add_child(_upgrade_card(t, "", "Auf Stufe 2 (U)"))
+			_selection_box.add_child(_upgrade_card(t, "", "Auf Stufe 2" if game.touch else "Auf Stufe 2 (U)"))
 		else:
 			_selection_box.add_child(_label("Stufe 3: Wähle eine Weihe", 20, GOLD, BOLD_FONT))
 			for spec: String in ["a", "b"]:
 				_selection_box.add_child(_upgrade_card(t, spec, t.def[spec].name))
-	var sell := _button("Verkaufen (X): +%d Gold" % sim.sell_value(t), func() -> void: game.sell_selected(), 20)
+	var sell := _button(("Verkaufen: +%d Gold" if game.touch else "Verkaufen (X): +%d Gold") % sim.sell_value(t), func() -> void: game.sell_selected(), 20, Vector2(0, 60 if game.touch else 0))
 	sell.disabled = not sim.can_sell()
 	_selection_box.add_child(sell)
 	# Keep the panel away from the tower it describes.
-	if t.cell.x > Defs.GRID_W / 2:
+	if t.cell.x > Defs.GRID_W / 2 and game.touch:
+		_pin(_selection, Vector2(0, 0), Vector2(20, 116))
+		_medals.hide()
+	elif t.cell.x > Defs.GRID_W / 2:
 		_pin(_selection, Vector2(0, 0), Vector2(20, 270 if _medals.get_child_count() > 12 else 230 if _medals.get_child_count() > 0 else 130))
 	else:
 		_pin(_selection, Vector2(1, 0), Vector2(-20, 92))
@@ -683,6 +757,10 @@ func modal_open() -> bool:
 	return _modal != null
 
 
+func can_close() -> bool:
+	return _modal != null and _modal_closable
+
+
 func close_modal() -> bool:
 	if _modal == null:
 		return false
@@ -736,10 +814,11 @@ func _centered(parent: Control, content: String, size := 24, color := TEXT) -> v
 	parent.add_child(l)
 
 
-func _modal_button(parent: Control, content: String, action: Callable) -> void:
+func _modal_button(parent: Control, content: String, action: Callable) -> Button:
 	var b := _button(content, action, 28, Vector2(360, 66))
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	parent.add_child(b)
+	return b
 
 
 func show_title() -> void:
@@ -753,7 +832,19 @@ func show_title() -> void:
 	v.add_child(Control.new())
 	_modal_button(v, "Neuer Lauf", func() -> void: game.start_run())
 	_modal_button(v, "So wird gespielt", show_help)
-	_modal_button(v, "Beenden", func() -> void: get_tree().quit())
+	if Web.active():
+		_watch_install(_modal_button(v, "Als App installieren", Web.install))
+		if Web.can_fill_screen():
+			_modal_button(v, "Vollbild an, aus", Web.fill_screen)
+	else:
+		_modal_button(v, "Beenden", func() -> void: get_tree().quit())
+
+
+## The browser decides when it offers to install, often a few seconds after the start.
+func _watch_install(button: Button) -> void:
+	while is_instance_valid(button):
+		button.visible = Web.can_install()
+		await get_tree().create_timer(0.5, true, false, true).timeout
 
 
 func enter_game() -> void:
@@ -772,6 +863,8 @@ func show_help() -> void:
 	var combos := "[b][color=#4fc3e8]Nass[/color][/b] macht Poseidon oder die Flutwelle.\n\n[b]Nass + Blitz[/b]\nÜberladung, doppelter Schaden\n\n[b]Nass + Kälte[/b]\nGefroren, der Gegner steht still\n\n[b]Nass + Feuer[/b]\nDampfexplosion im Umkreis\n\n[b]Gefroren + Pfeil[/b]\nZersplittert, dreifacher Schaden\n\nKombinationen füllen die Gunst für deine Zauber."
 	var basics := "Gegner laufen auf dem kürzesten Weg vom Tor zur Büchse.\n\n[b]Bau ihnen ein Labyrinth.[/b] Säulen und Türme versperren Felder. Je länger der Weg, desto länger feuern deine Türme.\n\nVor jeder Welle wählst du eine [b]Göttergabe[/b].\n\n[b]Pandoras Büchse[/b] schenkt dir eine zweite Gabe, dafür trifft dich in der nächsten Welle eine Plage.\n\nLeuchtende Felder stärken den Turm, der darauf steht.\n\n[b]Verbessere deine Türme.[/b] Stufe 1 schadet Riesen und späten Bossen nur halb, und jeder weitere Turm desselben Gottes kostet 15 % mehr. Ein goldener Pfeil zeigt, was du dir leisten kannst."
 	var keys := "[b]1 bis 7[/b]  Turm wählen\n[b]Linksklick[/b]  bauen, auswählen\n[b]Umschalt[/b]  mehrere bauen\n[b]Rechtsklick[/b]  abbrechen\n[b]Leertaste[/b]  Welle starten, Pause\n[b]Tab[/b]  Tempo 1x, 2x, 3x\n[b]Q W E[/b]  Zauber\n[b]U[/b]  verbessern\n[b]X[/b]  verkaufen (zwischen Wellen)\n[b]Mausrad[/b]  Zoom\n[b]F11[/b]  Vollbild an, aus\n[b]Esc[/b]  Menü"
+	if game.touch:
+		keys = "[b]Turm antippen[/b], dann ein Feld: Er wird gebaut, wo du den Finger hebst. Solange du ihn hältst, siehst du Reichweite und neuen Weg.\n\n[b]Karte ziehen[/b] geht genauso.\n\n[b]Doch nicht bauen?[/b] Heb den Finger über der Leiste oder tippe auf Abbrechen.\n\n[b]Turm auf dem Feld antippen[/b]  verbessern, verkaufen (zwischen Wellen)\n\n[b]Zwei Finger[/b]  zoomen und verschieben\n\n[b]Zauber[/b] findest du während der Welle unten rechts.\n\n[b]Gaben und Gegner antippen[/b]  zeigt, was sie können"
 	for entry: Array in [["Das Ziel", basics], ["Kombinationen", combos], ["Steuerung", keys]]:
 		var panel := PanelContainer.new()
 		row.add_child(panel)
@@ -801,7 +894,7 @@ func toggle_menu() -> void:
 		name_label.custom_minimum_size.x = 90
 		row.add_child(name_label)
 		var slider := HSlider.new()
-		slider.custom_minimum_size = Vector2(260, 30)
+		slider.custom_minimum_size = Vector2(260, 52 if game.touch else 30)
 		slider.max_value = 1.0
 		slider.step = 0.05
 		slider.value = _volumes[entry[1]]
@@ -817,7 +910,7 @@ func toggle_menu() -> void:
 	title.custom_minimum_size.x = 90
 	row.add_child(title)
 	var choice := OptionButton.new()
-	choice.custom_minimum_size = Vector2(260, 44)
+	choice.custom_minimum_size = Vector2(260, 60 if game.touch else 44)
 	choice.focus_mode = Control.FOCUS_NONE
 	for level in Stage.LEVELS:
 		choice.add_item(level)
@@ -831,7 +924,7 @@ func toggle_menu() -> void:
 	rate_title.custom_minimum_size.x = 90
 	rate_row.add_child(rate_title)
 	var rates := OptionButton.new()
-	rates.custom_minimum_size = Vector2(260, 44)
+	rates.custom_minimum_size = Vector2(260, 60 if game.touch else 44)
 	rates.focus_mode = Control.FOCUS_NONE
 	for rate: int in Stage.RATES:
 		rates.add_item("%d Bilder" % rate if rate > 0 else "Unbegrenzt")
@@ -841,7 +934,10 @@ func toggle_menu() -> void:
 	v.add_child(rate_row)
 	_modal_button(v, "Weiter", close_modal)
 	_modal_button(v, "Aufgeben und zum Titel", func() -> void: game.to_menu())
-	_modal_button(v, "Spiel beenden", func() -> void: get_tree().quit())
+	if not Web.active():
+		_modal_button(v, "Spiel beenden", func() -> void: get_tree().quit())
+	elif Web.can_fill_screen():
+		_modal_button(v, "Vollbild an, aus", Web.fill_screen)
 
 
 func on_phase() -> void:
