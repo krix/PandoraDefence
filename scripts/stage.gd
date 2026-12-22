@@ -3,6 +3,8 @@ extends Node3D
 ## Everything around the battle: island, sea, ruin, storm, light and the graphics levels.
 
 const LEVELS: Array[String] = ["Niedrig", "Mittel", "Hoch"]
+## Selectable limits in frames per second.
+const RATES: Array[int] = [60, 90, 120, 0]
 const SETTINGS_PATH := "user://settings.cfg"
 
 var camera: Camera3D
@@ -11,14 +13,16 @@ var grid_material := ShaderMaterial.new()
 var quality := 2
 ## False once the player has chosen a level.
 var automatic := true
+## Frames per second, 0 for no limit.
+var frame_rate := 60
 
 var _env := Environment.new()
 var _sun := DirectionalLight3D.new()
 var _storm := DirectionalLight3D.new()
-var _lens := CameraAttributesPractical.new()
 var _rng := RandomNumberGenerator.new()
 var _next_strike := 4.0
 var _measured := 0.0
+var _focused := true
 var _frames := 0
 
 
@@ -33,34 +37,66 @@ func _ready() -> void:
 	if file.load(SETTINGS_PATH) == OK:
 		quality = clampi(file.get_value("graphics", "quality", 2), 0, 2)
 		automatic = file.get_value("graphics", "automatic", true)
+		frame_rate = file.get_value("graphics", "frame_rate", 60)
 	apply_quality()
+	_limit_rate()
+	get_viewport().size_changed.connect(_fit_resolution)
 
 
 func choose_quality(level: int, by_player := true) -> void:
 	quality = level
 	automatic = automatic and not by_player
+	_save()
+	apply_quality()
+
+
+func choose_rate(rate: int) -> void:
+	frame_rate = rate
+	_save()
+	_limit_rate()
+
+
+func _save() -> void:
 	var file := ConfigFile.new()
 	file.load(SETTINGS_PATH)
 	file.set_value("graphics", "quality", quality)
 	file.set_value("graphics", "automatic", automatic)
+	file.set_value("graphics", "frame_rate", frame_rate)
 	file.save(SETTINGS_PATH)
-	apply_quality()
+
+
+## A window in the background needs no smooth picture.
+func _limit_rate() -> void:
+	Engine.max_fps = frame_rate if _focused else 15
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_focused = what == NOTIFICATION_APPLICATION_FOCUS_IN
+		_limit_rate()
 
 
 func apply_quality() -> void:
 	var view := get_viewport()
 	_env.ssao_enabled = quality >= 1
-	_env.ssil_enabled = quality >= 2
-	_env.ssr_enabled = quality >= 2
 	_env.volumetric_fog_enabled = quality >= 1
-	_lens.dof_blur_far_enabled = quality >= 2
-	view.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]
+	view.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else Viewport.MSAA_2X
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
-	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if quality == 0 else Viewport.SCALING_3D_MODE_BILINEAR
-	view.scaling_3d_scale = 0.7 if quality == 0 else 1.0
-	view.mesh_lod_threshold = [4.0, 2.0, 1.0][quality]
-	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 4096][quality], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][quality])
+	view.mesh_lod_threshold = [4.0, 2.5, 1.5][quality]
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW if quality < 2 else RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 50.0, 300.0)
+	RenderingServer.environment_set_volumetric_fog_volume_size(48 if quality < 2 else 64, 48)
+	RenderingServer.directional_shadow_atlas_set_size([2048, 2048, 4096][quality], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
+	_fit_resolution()
+
+
+## Very large screens get the 3D picture enlarged; the interface stays sharp.
+func _fit_resolution() -> void:
+	var view := get_viewport()
+	var height := float(DisplayServer.window_get_size().y)
+	var scaling := minf([0.7, 1.0, 1.0][quality], [900.0, 1080.0, 1440.0][quality] / maxf(height, 1.0))
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scaling < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = scaling
 
 
 ## Steps down on slow computers. Called while the title is showing.
@@ -99,7 +135,7 @@ func _light() -> void:
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = Models.sky()
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_env.ambient_light_energy = 0.5
+	_env.ambient_light_energy = 0.56
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.tonemap_exposure = 1.05
 	_env.glow_enabled = true
@@ -108,8 +144,6 @@ func _light() -> void:
 	_env.glow_hdr_threshold = 1.1
 	_env.ssao_radius = 0.9
 	_env.ssao_intensity = 2.4
-	_env.ssil_intensity = 1.2
-	_env.ssr_max_steps = 48
 	_env.volumetric_fog_density = 0.006
 	_env.volumetric_fog_albedo = Color("a8b4c8")
 	_env.volumetric_fog_ambient_inject = 0.25
@@ -146,10 +180,6 @@ func _light() -> void:
 	_storm.light_color = Color("a8c4ff")
 	_storm.light_energy = 0.0
 	add_child(_storm)
-	_lens.dof_blur_far_distance = 27.0
-	_lens.dof_blur_far_transition = 12.0
-	_lens.dof_blur_amount = 0.06
-	camera.attributes = _lens
 
 
 func _at(x: float, y: float, height := 0.0) -> Vector3:
@@ -178,8 +208,8 @@ func _floor() -> void:
 			if _rng.randf() < 0.13:
 				tufts.append(Transform3D(_spun(_rng.randf_range(0.6, 1.0)), _at(x + 0.48 * [-1, 1][_rng.randi() % 2], y + _rng.randf_range(-0.4, 0.4), -0.02)))
 	for i in 6:
-		Models.scatter(self, "tile%d" % i, tiles[i])
-	Models.scatter(self, "grass", tufts, 0.03)
+		Models.scatter(self, "tile%d" % i, tiles[i]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Models.scatter(self, "grass", tufts, 0.03).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var soil := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(Defs.GRID_W + 2.0, 1.0, Defs.GRID_H + 2.0)
@@ -220,7 +250,7 @@ func _cliffs() -> void:
 		var p := Vector3(cos(a) * _rng.randf_range(12.5, 20), -1.35, sin(a) * _rng.randf_range(8.5, 16) - 2.0)
 		stones[i % 3].append(Transform3D(_spun(1.0).scaled(Vector3(s, s * 0.8, s)), p))
 	for i in 3:
-		Models.scatter(self, "rock%d" % i, stones[i])
+		Models.scatter(self, "rock%d" % i, stones[i]).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _background() -> void:
@@ -235,8 +265,8 @@ func _background() -> void:
 	var sea := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(120, 90)
-	plane.subdivide_width = 300
-	plane.subdivide_depth = 220
+	plane.subdivide_width = 160
+	plane.subdivide_depth = 120
 	sea.mesh = plane
 	sea.position = Vector3(0, -1.25, -8)
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -1,8 +1,8 @@
 extends SceneTree
 ## Plays whole runs without graphics to check the balance.
-## godot --headless -s tests/balance_bot.gd -- <strategy> <first seed> <runs>
+## godot --headless -s tests/balance_bot.gd -- <strategy> <first seed> <runs> [growth of foe life]
 ## Strategies: maze (plans the path and combines towers), casual (only fills
-## good spots), mono (one tower type, never upgrades the path).
+## good spots), wide (like maze, but never upgrades), mono (one tower type).
 
 const STEP := 1.0 / 30.0
 const PLAN := ["artemis", "zeus", "poseidon", "zeus", "boreas", "hephaestus", "athena", "artemis", "poseidon", "zeus", "hephaestus", "boreas"]
@@ -13,13 +13,15 @@ func _initialize() -> void:
 	var strategy := args[0] if args.size() > 0 else "maze"
 	var first := int(args[1]) if args.size() > 1 else 1
 	var runs := int(args[2]) if args.size() > 2 else 5
+	var growth := float(args[3]) if args.size() > 3 else Defs.HP_GROWTH
 	for i in runs:
-		print(play(strategy, first + i))
+		print(play(strategy, first + i, growth))
 	quit()
 
 
-func play(strategy: String, run_seed: int) -> String:
+func play(strategy: String, run_seed: int, growth: float) -> String:
 	var sim := Sim.new(run_seed)
+	sim.hp_growth = growth
 	var rng := RandomNumberGenerator.new()
 	rng.seed = run_seed
 	var log_hope := ""
@@ -28,16 +30,16 @@ func play(strategy: String, run_seed: int) -> String:
 	while sim.phase != Sim.Phase.WON and sim.phase != Sim.Phase.LOST:
 		match sim.phase:
 			Sim.Phase.BOON:
-				if strategy == "maze" and sim.hope > 12 and rng.randf() < 0.4:
+				if strategy in ["maze", "wide"] and sim.hope > 12 and rng.randf() < 0.4:
 					sim.open_pandora()
 				var pick := sim.offer[rng.randi() % sim.offer.size()]
-				if strategy == "maze":
+				if strategy in ["maze", "wide"]:
 					for id in sim.offer:
 						if Defs.BOONS[id].rarity > Defs.BOONS[pick].rarity:
 							pick = id
 				sim.choose_boon(pick)
 			Sim.Phase.BUILD:
-				if strategy == "maze" and sim.wave == 0:
+				if strategy in ["maze", "wide"] and sim.wave == 0:
 					_place(sim, PLAN[0])
 					_place(sim, PLAN[1])
 					plan_at = 2
@@ -61,8 +63,8 @@ func play(strategy: String, run_seed: int) -> String:
 
 
 func _spend(sim: Sim, strategy: String, rng: RandomNumberGenerator, plan_at: int) -> int:
-	if strategy == "maze" and sim.phase == Sim.Phase.BUILD:
-		for i in 5 + sim.wave:
+	if strategy in ["maze", "wide"] and sim.phase == Sim.Phase.BUILD:
+		for i in 4 + sim.wave:
 			if sim.gold < (40 if sim.wave == 0 else 20) or not _best_column(sim):
 				break
 	for guard in 20:
@@ -72,7 +74,7 @@ func _spend(sim: Sim, strategy: String, rng: RandomNumberGenerator, plan_at: int
 				upgrades.append(t)
 		upgrades.sort_custom(func(a: Sim.Tower, b: Sim.Tower) -> bool: return a.damage_done > b.damage_done)
 		var towers := sim.towers.values().filter(func(t: Sim.Tower) -> bool: return t.type != "column").size()
-		if strategy != "mono" and towers >= 5 and not upgrades.is_empty() and rng.randf() < 0.6:
+		if not strategy in ["mono", "wide"] and towers >= 5 and not upgrades.is_empty() and rng.randf() < 0.6:
 			if not sim.upgrade(upgrades[0], "a" if rng.randf() < 0.5 else "b"):
 				break
 			continue

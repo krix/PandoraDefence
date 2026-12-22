@@ -63,7 +63,7 @@ func _initialize() -> void:
 		sim = fresh()
 		var tower := sim.build("hephaestus", Vector2i(12, 9))
 		fight(sim)
-		var f := foe_at(sim, "cyclops", Vector2i(8, 4))
+		var f := foe_at(sim, "siren", Vector2i(8, 4))
 		f.wet = 3.0
 		var seen: Array[String] = []
 		sim.event.connect(func(what: StringName, data: Dictionary) -> void:
@@ -114,6 +114,21 @@ func _initialize() -> void:
 	var plain: float = sim.stats(t).dmg
 	sim.build("athena", Vector2i(5, 3))
 	check(is_equal_approx(sim.stats(t).dmg, plain * 1.25), "Athena strengthens neighbours")
+
+	sim = fresh()
+	t = sim.build("artemis", Vector2i(12, 9))
+	check(sim.cost_of("artemis") > Defs.TOWERS.artemis.cost, "the second tower of a god costs more")
+	fight(sim)
+	var giant := foe_at(sim, "cyclops", Vector2i(4, 4))
+	var life := giant.hp
+	sim.hit(giant, 10.0, "arrow", t)
+	check(is_equal_approx(life - giant.hp, 5.0), "thick hide halves the damage of level 1")
+	var promised: float = sim.next_stats(t).dmg
+	sim.upgrade(t)
+	check(is_equal_approx(sim.stats(t).dmg, promised), "the upgrade keeps its promise")
+	life = giant.hp
+	sim.hit(giant, 10.0, "arrow", t)
+	check(is_equal_approx(life - giant.hp, 10.0), "level 2 cuts through")
 
 	sim = fresh()
 	fight(sim)

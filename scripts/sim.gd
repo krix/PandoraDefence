@@ -92,6 +92,7 @@ var favor := 20.0
 var time_slow := 0.0
 var wave_time := 0.0
 var endless := false
+var hp_growth := Defs.HP_GROWTH
 
 var entry := Vector2i.ZERO
 var goal := Vector2i.ZERO
@@ -227,7 +228,14 @@ func _best_step(c: Vector2i, previous: Vector2i, field: PackedInt32Array) -> Vec
 func cost_of(type: String) -> int:
 	if type == "column" and boons.has("free_columns"):
 		return 0
-	return Defs.TOWERS[type].cost
+	var cost: int = Defs.TOWERS[type].cost
+	if type == "column":
+		return cost
+	var same := 0
+	for t: Tower in towers.values():
+		if t.type == type:
+			same += 1
+	return roundi(cost * (1.0 + Defs.COST_GROWTH * same) / 5.0) * 5
 
 
 ## Empty string when allowed, otherwise the reason for the player.
@@ -379,6 +387,19 @@ func stats(t: Tower) -> Dictionary:
 	return s
 
 
+## Values the tower would have after the next upgrade.
+func next_stats(t: Tower, spec := "") -> Dictionary:
+	var level := t.level
+	t.level += 1
+	t.spec = spec
+	_stats.erase(t.id)
+	var s := stats(t)
+	t.level = level
+	t.spec = ""
+	_stats.erase(t.id)
+	return s
+
+
 # --- Boons and Pandora's box -------------------------------------------------
 
 func boon(id: String) -> int:
@@ -455,7 +476,7 @@ func upcoming() -> Array:
 
 func hp_scale(w: int) -> float:
 	# Gentle opening, steeper finish.
-	return pow(1.16, w - 1) * (1.0 + 0.0022 * (w - 1) * (w - 1)) * (1.0 if w <= Defs.FINAL_WAVE else pow(1.06, w - Defs.FINAL_WAVE))
+	return pow(hp_growth, w - 1) * (1.0 + 0.0022 * (w - 1) * (w - 1)) * (1.0 if w <= Defs.FINAL_WAVE else pow(1.06, w - Defs.FINAL_WAVE))
 
 
 func start_wave() -> bool:
@@ -986,6 +1007,8 @@ func _combo(f: Foe, id: String, gain: float) -> void:
 func _damage(f: Foe, amount: float, t: Tower) -> void:
 	if f.dead:
 		return
+	if t != null and t.level == 1 and f.def.has("hide"):
+		amount *= Defs.HIDE_FACTOR
 	if f.frozen > 0.0 and f.brittle:
 		amount *= 1.5
 	if f.wet > 0.0 and boon("water_dmg"):

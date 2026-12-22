@@ -43,6 +43,7 @@ var _met_foes: Dictionary[String, bool] = {}
 var _selection: PanelContainer
 var _selection_box: VBoxContainer
 var _damage_label: Label
+var _upgrades: Array[Dictionary] = []
 var _boss_panel: PanelContainer
 var _boss_name: Label
 var _boss_bar: ProgressBar
@@ -425,6 +426,7 @@ func update_hud() -> void:
 		_spells[id].text = "%s  %s\n%d Gunst" % [s.key, s.name.replace("Sand des Kronos", "Kronos"), sim.spell_cost(id)]
 		_spells[id].disabled = not fighting or sim.favor < sim.spell_cost(id)
 		_spells[id].modulate = Color(1.4, 1.3, 1.0) if game.spell == id else Color.WHITE
+	_update_upgrades()
 	_update_info()
 	var boss: Sim.Foe = null
 	for f in sim.foes:
@@ -527,6 +529,7 @@ func _shrink(panel: Control) -> void:
 
 func rebuild_selection() -> void:
 	_clear(_selection_box)
+	_upgrades.clear()
 	_damage_label = null
 	var t: Sim.Tower = game.selected
 	_selection.visible = t != null
@@ -537,7 +540,7 @@ func rebuild_selection() -> void:
 	_selection_box.add_child(_label(t.def.name, 30, t.def.color, TITLE_FONT))
 	var sub: String = t.def.role
 	if t.type != "column":
-		sub += "  ·  Stufe %d" % t.level
+		sub += "  ·  Stufe %d von 3" % t.level
 	_selection_box.add_child(_label(sub, 19, MUTED))
 	if t.spec != "":
 		_selection_box.add_child(_label(t.def[t.spec].name, 22, GOLD, BOLD_FONT))
@@ -551,20 +554,13 @@ func rebuild_selection() -> void:
 		_selection_box.add_child(_label("Von Athene gestärkt", 19, Defs.TOWERS.athena.color))
 	if sim.shrines.has(t.cell):
 		_selection_box.add_child(_paragraph("%s: %s" % [Defs.SHRINES[sim.shrines[t.cell]].name, Defs.SHRINES[sim.shrines[t.cell]].desc], 330, 19, Color("ffc89a")))
-	var cost := sim.upgrade_cost(t)
-	if cost > 0 and t.level == 1:
-		var gain := "+80 % Schaden" if t.def.has("dmg") else "+10 % Schaden, +10 % Tempo"
-		_selection_box.add_child(_button("Verbessern (U): %d Gold\n%s" % [cost, gain], func() -> void: game.upgrade_selected(""), 20))
-	elif cost > 0:
-		_selection_box.add_child(_label("Wähle eine Weihe: %d Gold" % cost, 20, GOLD, BOLD_FONT))
-		for spec: String in ["a", "b"]:
-			var b := _button("", func() -> void: game.upgrade_selected(spec), 20, Vector2(330, 104))
-			var v := _vbox(0)
-			b.add_child(v)
-			v.position = Vector2(12, 8)
-			v.add_child(_label(t.def[spec].name, 22, GOLD, BOLD_FONT))
-			v.add_child(_paragraph(t.def[spec].desc, 306, 18))
-			_selection_box.add_child(b)
+	if sim.upgrade_cost(t) > 0:
+		if t.level == 1:
+			_selection_box.add_child(_upgrade_card(t, "", "Auf Stufe 2 (U)"))
+		else:
+			_selection_box.add_child(_label("Stufe 3: Wähle eine Weihe", 20, GOLD, BOLD_FONT))
+			for spec: String in ["a", "b"]:
+				_selection_box.add_child(_upgrade_card(t, spec, t.def[spec].name))
 	var sell := _button("Verkaufen (X): +%d Gold" % sim.sell_value(t), func() -> void: game.sell_selected(), 20)
 	sell.disabled = not sim.can_sell()
 	_selection_box.add_child(sell)
@@ -573,7 +569,65 @@ func rebuild_selection() -> void:
 		_pin(_selection, Vector2(0, 0), Vector2(20, 270 if _medals.get_child_count() > 12 else 230 if _medals.get_child_count() > 0 else 130))
 	else:
 		_pin(_selection, Vector2(1, 0), Vector2(-20, 92))
+	_update_upgrades()
 	_shrink.call_deferred(_selection)
+
+
+## Button that shows what an upgrade brings and what it costs.
+func _upgrade_card(t: Sim.Tower, spec: String, title: String) -> Button:
+	var sim: Sim = game.sim
+	var b := _button("", func() -> void: game.upgrade_selected(spec), 20)
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 12)
+	b.add_child(pad)
+	var v := _vbox(2)
+	v.custom_minimum_size.x = 306
+	pad.add_child(v)
+	var head := _hbox(8)
+	v.add_child(head)
+	var name_label := _label(title, 22, GOLD, BOLD_FONT)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_label)
+	var cost := sim.upgrade_cost(t)
+	var price := _label("%d Gold" % cost, 22, Color("ffd34d"), BOLD_FONT)
+	head.add_child(price)
+	if spec != "":
+		v.add_child(_paragraph(t.def[spec].desc, 306, 18))
+	var now := sim.stats(t)
+	var then := sim.next_stats(t, spec)
+	var lines: Array[String] = []
+	if t.def.has("dmg"):
+		lines.append("Treffer  %d  →  %d" % [now.dmg, then.dmg])
+		if then.range > now.range:
+			lines.append(("Reichweite  %.1f  →  %.1f" % [now.range, then.range]).replace(".", ","))
+		if t.level == 1:
+			lines.append("Durchdringt dicke Haut")
+	else:
+		lines.append("Nachbarn: +%d %% Schaden, +%d %% Tempo" % [25 + 10 * t.level + 15 * sim.boon("aura"), 10 * (t.level + 1)])
+	for line in lines:
+		v.add_child(_label(line, 19, Color("a8e6a0")))
+	var missing := _label("", 18, Color("ff9a85"), BOLD_FONT)
+	v.add_child(missing)
+	pad.minimum_size_changed.connect(func() -> void: b.custom_minimum_size = pad.get_combined_minimum_size())
+	b.custom_minimum_size = pad.get_combined_minimum_size()
+	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_upgrades.append({"button": b, "price": price, "missing": missing, "cost": cost})
+	return b
+
+
+## Grays out what the player cannot afford and says how much is missing.
+func _update_upgrades() -> void:
+	for u in _upgrades:
+		var lack: int = u.cost - game.sim.gold
+		u.button.disabled = lack > 0
+		u.missing.text = "Es fehlen %d Gold" % lack if lack > 0 else "Bereit"
+		u.missing.add_theme_color_override("font_color", Color("ff9a85") if lack > 0 else Color("a8e6a0"))
+		u.price.add_theme_color_override("font_color", Color("ffd34d") if lack <= 0 else Color("ff7a66"))
+		for i in u.button.get_child(0).get_child(0).get_child_count():
+			var line: Control = u.button.get_child(0).get_child(0).get_child(i)
+			line.modulate = Color(0.5, 0.5, 0.55) if lack > 0 and line != u.missing else Color.WHITE
 
 
 # --- Messages ----------------------------------------------------------------
@@ -716,7 +770,7 @@ func show_help() -> void:
 	var row := _hbox(22)
 	v.add_child(row)
 	var combos := "[b][color=#4fc3e8]Nass[/color][/b] macht Poseidon oder die Flutwelle.\n\n[b]Nass + Blitz[/b]\nÜberladung, doppelter Schaden\n\n[b]Nass + Kälte[/b]\nGefroren, der Gegner steht still\n\n[b]Nass + Feuer[/b]\nDampfexplosion im Umkreis\n\n[b]Gefroren + Pfeil[/b]\nZersplittert, dreifacher Schaden\n\nKombinationen füllen die Gunst für deine Zauber."
-	var basics := "Gegner laufen auf dem kürzesten Weg vom Tor zur Büchse.\n\n[b]Bau ihnen ein Labyrinth.[/b] Säulen und Türme versperren Felder. Je länger der Weg, desto länger feuern deine Türme.\n\nVor jeder Welle wählst du eine [b]Göttergabe[/b].\n\n[b]Pandoras Büchse[/b] schenkt dir eine zweite Gabe, dafür trifft dich in der nächsten Welle eine Plage.\n\nLeuchtende Felder stärken den Turm, der darauf steht."
+	var basics := "Gegner laufen auf dem kürzesten Weg vom Tor zur Büchse.\n\n[b]Bau ihnen ein Labyrinth.[/b] Säulen und Türme versperren Felder. Je länger der Weg, desto länger feuern deine Türme.\n\nVor jeder Welle wählst du eine [b]Göttergabe[/b].\n\n[b]Pandoras Büchse[/b] schenkt dir eine zweite Gabe, dafür trifft dich in der nächsten Welle eine Plage.\n\nLeuchtende Felder stärken den Turm, der darauf steht.\n\n[b]Verbessere deine Türme.[/b] Stufe 1 schadet Riesen und späten Bossen nur halb, und jeder weitere Turm desselben Gottes kostet 15 % mehr. Ein goldener Pfeil zeigt, was du dir leisten kannst."
 	var keys := "[b]1 bis 7[/b]  Turm wählen\n[b]Linksklick[/b]  bauen, auswählen\n[b]Umschalt[/b]  mehrere bauen\n[b]Rechtsklick[/b]  abbrechen\n[b]Leertaste[/b]  Welle starten, Pause\n[b]Tab[/b]  Tempo 1x, 2x, 3x\n[b]Q W E[/b]  Zauber\n[b]U[/b]  verbessern\n[b]X[/b]  verkaufen (zwischen Wellen)\n[b]Mausrad[/b]  Zoom\n[b]F11[/b]  Vollbild an, aus\n[b]Esc[/b]  Menü"
 	for entry: Array in [["Das Ziel", basics], ["Kombinationen", combos], ["Steuerung", keys]]:
 		var panel := PanelContainer.new()
@@ -771,6 +825,20 @@ func toggle_menu() -> void:
 	choice.item_selected.connect(func(level: int) -> void: game.stage.choose_quality(level))
 	row.add_child(choice)
 	v.add_child(row)
+	var rate_row := _hbox(16)
+	rate_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var rate_title := _label("Bildrate", 24)
+	rate_title.custom_minimum_size.x = 90
+	rate_row.add_child(rate_title)
+	var rates := OptionButton.new()
+	rates.custom_minimum_size = Vector2(260, 44)
+	rates.focus_mode = Control.FOCUS_NONE
+	for rate: int in Stage.RATES:
+		rates.add_item("%d Bilder" % rate if rate > 0 else "Unbegrenzt")
+	rates.select(maxi(0, Stage.RATES.find(game.stage.frame_rate)))
+	rates.item_selected.connect(func(i: int) -> void: game.stage.choose_rate(Stage.RATES[i]))
+	rate_row.add_child(rates)
+	v.add_child(rate_row)
 	_modal_button(v, "Weiter", close_modal)
 	_modal_button(v, "Aufgeben und zum Titel", func() -> void: game.to_menu())
 	_modal_button(v, "Spiel beenden", func() -> void: get_tree().quit())

@@ -68,8 +68,14 @@ const TOWERS := {
 }
 
 ## Damage multiplier for level 1, 2 and 3.
-const LEVEL_DMG: Array[float] = [1.0, 1.8, 3.1]
-const LEVEL_COST: Array[float] = [1.0, 1.0, 1.8]
+const LEVEL_DMG: Array[float] = [1.0, 2.2, 5.0]
+const LEVEL_COST: Array[float] = [1.0, 1.0, 2.0]
+## Life of the foes grows by this factor per wave.
+const HP_GROWTH := 1.19
+## Every further tower of the same god costs this much more.
+const COST_GROWTH := 0.15
+## Damage of level 1 towers against foes with "hide".
+const HIDE_FACTOR := 0.5
 
 const FOES := {
 	"satyr": {"name": "Satyr", "hp": 42.0, "speed": 1.35, "gold": 4, "hope": 1, "size": 0.8, "color": Color("a8703f"),
@@ -84,16 +90,16 @@ const FOES := {
 		"trait": "Sehr schnell. Bremsen lohnt sich."},
 	"siren": {"name": "Sirene", "hp": 110.0, "speed": 1.05, "gold": 9, "hope": 2, "size": 0.9, "color": Color("58c9b0"),
 		"trait": "Ihr Gesang halbiert das Angriffstempo naher Türme."},
-	"cyclops": {"name": "Zyklop", "hp": 390.0, "speed": 0.8, "gold": 16, "hope": 3, "size": 1.35, "color": Color("7d8a5c"), "heavy": true,
-		"trait": "Riesig und zäh. Lässt sich nur halb so stark bremsen."},
+	"cyclops": {"name": "Zyklop", "hp": 390.0, "speed": 0.8, "gold": 16, "hope": 3, "size": 1.35, "color": Color("7d8a5c"), "heavy": true, "hide": true,
+		"trait": "Dicke Haut: Türme der Stufe 1 richten nur halben Schaden an. Lässt sich nur halb so stark bremsen."},
 	"snake": {"name": "Hydrabrut", "hp": 60.0, "speed": 1.5, "gold": 2, "hope": 1, "size": 0.6, "color": Color("4c9a5b"),
 		"trait": "Schlüpft aus der Hydra."},
 	"minotaur": {"name": "Minotauros", "hp": 620.0, "speed": 0.85, "gold": 70, "hope": 8, "size": 1.45, "color": Color("8a3b2a"), "boss": true, "heavy": true,
 		"trait": "Boss: Rennt durch Säulen hindurch und zertrümmert sie. Nur Türme halten ihn auf."},
-	"medusa": {"name": "Medusa", "hp": 950.0, "speed": 0.75, "gold": 100, "hope": 8, "size": 1.35, "color": Color("5fae6a"), "boss": true, "heavy": true,
-		"trait": "Boss: Ihr Blick versteinert Türme. Klick auf versteinerte Türme, um sie zu befreien."},
-	"hydra": {"name": "Hydra", "hp": 1600.0, "speed": 0.62, "gold": 200, "hope": 20, "size": 1.7, "color": Color("3f8f6d"), "boss": true, "heavy": true,
-		"trait": "Boss: Heilt sich und lässt Köpfe nachwachsen, solange sie nicht brennt. Feuer stoppt beides."},
+	"medusa": {"name": "Medusa", "hp": 950.0, "speed": 0.75, "gold": 100, "hope": 8, "size": 1.35, "color": Color("5fae6a"), "boss": true, "heavy": true, "hide": true,
+		"trait": "Boss: Ihr Blick versteinert Türme, ein Klick befreit sie. Dicke Haut: Stufe 1 richtet nur halben Schaden an."},
+	"hydra": {"name": "Hydra", "hp": 1600.0, "speed": 0.62, "gold": 200, "hope": 20, "size": 1.7, "color": Color("3f8f6d"), "boss": true, "heavy": true, "hide": true,
+		"trait": "Boss: Heilt sich und lässt Köpfe nachwachsen, Feuer stoppt beides. Dicke Haut: Stufe 1 richtet nur halben Schaden an."},
 }
 
 ## Each entry: foe, amount, seconds between spawns, start delay.

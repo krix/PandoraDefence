@@ -47,6 +47,7 @@ var _pool_views: Dictionary[int, Node3D] = {}
 var _seen_combos: Dictionary[String, bool] = {}
 var _combo_text_at := 0.0
 var _sky_bolt_at := 0.0
+var _arrow_mesh: PrismMesh
 var _health_material := ShaderMaterial.new()
 var _box: Node3D
 var _time := 0.0
@@ -317,6 +318,11 @@ func _sync_towers(delta: float) -> void:
 		if not _tower_views.has(t.id):
 			continue
 		var node := _tower_views[t.id]
+		var cost := sim.upgrade_cost(t)
+		var arrow: Node3D = node.get_node_or_null("arrow")
+		if arrow != null:
+			arrow.visible = cost > 0 and sim.gold >= cost and not in_menu
+			arrow.position.y = 0.42 + sin(_time * 3.0) * 0.04
 		if t.petrified > 0.0 or not node.has_node("turn"):
 			continue
 		var turn: Node3D = node.get_node("turn")
@@ -621,6 +627,25 @@ func sell_selected() -> void:
 
 # --- Reactions to the simulation ---------------------------------------------
 
+## Golden arrow in front of towers the player can afford to upgrade.
+func _upgrade_arrow() -> MeshInstance3D:
+	if _arrow_mesh == null:
+		_arrow_mesh = PrismMesh.new()
+		_arrow_mesh.size = Vector3(0.24, 0.2, 0.05)
+		var gold := StandardMaterial3D.new()
+		gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gold.albedo_color = Color(1.6, 1.05, 0.25)
+		_arrow_mesh.material = gold
+	var arrow := MeshInstance3D.new()
+	arrow.name = "arrow"
+	arrow.mesh = _arrow_mesh
+	arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arrow.position = Vector3(0.36, 0.42, 0.42)
+	arrow.rotation.x = -0.75
+	arrow.visible = false
+	return arrow
+
+
 func _refresh_tower(t: Sim.Tower) -> void:
 	if _tower_views.has(t.id):
 		_tower_views[t.id].queue_free()
@@ -628,6 +653,8 @@ func _refresh_tower(t: Sim.Tower) -> void:
 	node.position = to_world(Vector2(t.cell))
 	if _tower_views.has(t.id) and node.has_node("turn"):
 		node.get_node("turn").rotation.y = _tower_views[t.id].get_node("turn").rotation.y
+	if t.type != "column" and t.level < 3:
+		node.add_child(_upgrade_arrow())
 	if t.type == "athena":
 		var aura := Fx.new_sheet(Fx.RING, Color("ffb43c"), Color("ffe8b0"), 0.45)
 		aura.scale = Vector3.ONE * (2.5 if t.spec == "a" else 1.45)

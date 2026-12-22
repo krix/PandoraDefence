@@ -152,8 +152,7 @@ static func gate() -> Node3D:
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sheet.position = Vector3(0, 1.32, 0)
 	root.add_child(sheet)
-	var lamp := light(root, Vector3(0, 1.3, 1.1), Color("a040ff"), 2.4, 5.0)
-	lamp.shadow_enabled = true
+	light(root, Vector3(0, 1.3, 1.1), Color("a040ff"), 2.4, 5.0)
 	return root
 
 
@@ -171,5 +170,4 @@ static func pandora_box() -> Node3D:
 		root.add_child(ray)
 	var lamp := light(root, Vector3(0, 1.5, 0.4), Color("ffb450"), 2.0, 5.0)
 	lamp.name = "lamp"
-	lamp.shadow_enabled = true
 	return root
