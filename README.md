@@ -46,6 +46,7 @@ Der Ordner `build/web` besteht nur aus einfachen Dateien und kommt auf einen bel
 | `web/`, `scripts/web.gd` | Webseite um das Spiel, Offline-Speicher und Verbindung zum Browser |
 | `tools/make_audio.py` | Erzeugt Musik und Geräusche |
 | `art/` | Baut die 3D-Modelle in `assets/models`: erst `build_models.py` mit Blender (`bpy`), dann `pack_models.gd` mit Godot |
+| `art/icon.py`, `tools/make_icons.py` | Rendert das App-Icon mit Blender (`bpy`) und schneidet alle Größen für Web-App und Windows zu |
 
 ## Prüfen
 
