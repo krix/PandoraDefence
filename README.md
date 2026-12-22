@@ -29,6 +29,8 @@ Projektordner in Godot 4.8 öffnen und F5 drücken. Windows-Version bauen (Expor
 | `scripts/ui.gd` | Oberfläche |
 | `scripts/models.gd`, `scripts/fx.gd`, `shaders/` | Platzhalterfiguren und Effekte |
 | `tools/make_audio.py` | Erzeugt Musik und Geräusche |
+| `studies/` | Stilstudien: dieselbe Szene in drei Grafikstilen, noch nicht im Spiel |
+| `art/` | Baut die 3D-Modelle in `assets/models` mit Blender (`bpy`) |
 
 ## Prüfen
 
@@ -36,7 +38,8 @@ Projektordner in Godot 4.8 öffnen und F5 drücken. Windows-Version bauen (Expor
     godot -s tests/test_input.gd                # Maus und Tastatur
     tools/balance.sh 12                         # Bots spielen ganze Läufe
     tools/tour.sh /tmp/bilder 1 7               # Bilder aus Welle 7
+    godot -s studies/capture.gd -- /tmp/bilder ink marble vase ink:close   # Stilstudien
 
 ## Lizenzen
 
-Musik, Geräusche und Figuren sind selbst erzeugt. Die Schriften Cinzel und Alegreya Sans stehen unter der SIL Open Font License, siehe `assets/fonts`.
+Musik, Geräusche und Figuren sind selbst erzeugt. Die Schriften Cinzel und Alegreya Sans stehen unter der SIL Open Font License, siehe `assets/fonts`. Die Körper der Figuren in `assets/models` beruhen auf dem Grundmodell von MakeHuman (CC0, gemeinfrei), alles andere daran ist selbst erzeugt.
