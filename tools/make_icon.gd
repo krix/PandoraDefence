@@ -32,7 +32,7 @@ func _run() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 24
 	view.add_child(cam)
-	cam.look_at_from_position(Vector3(1.5, 1.9, 2.8), Vector3(0, 0.5, 0))
+	cam.look_at_from_position(Vector3(1.9, 2.3, 3.4), Vector3(0, 0.72, 0))
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw

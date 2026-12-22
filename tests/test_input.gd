@@ -95,6 +95,9 @@ func _run() -> void:
 		DirAccess.make_dir_recursive_absolute(out)
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
+	game.stage.automatic = false
+	game.stage.quality = 0
+	game.stage.apply_quality()
 	# Input does not need pretty pixels; this keeps the test quick without a GPU.
 	root.msaa_3d = Viewport.MSAA_DISABLED
 	root.scaling_3d_scale = 0.4

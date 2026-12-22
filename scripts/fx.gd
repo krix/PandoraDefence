@@ -4,6 +4,7 @@ extends Node3D
 
 const MAX_BURSTS := 80
 const MAX_TEXTS := 14
+const MAX_RIBBONS := 150
 ## Modes of glow.gdshader.
 const RIBBON := 0
 const BALL := 1
@@ -28,6 +29,7 @@ var _water_material := ShaderMaterial.new()
 var _soot := StandardMaterial3D.new()
 var _bursts := 0
 var _texts := 0
+var _ribbons := 0
 var _ramps: Dictionary[String, Gradient] = {}
 var _shrink := Curve.new()
 var _swell := Curve.new()
@@ -262,9 +264,10 @@ func burst(at: Vector3, color: Color, amount := 12, speed := 3.0, time := 0.5, s
 	add_child(p)
 	p.position = at
 	p.emitting = true
-	get_tree().create_timer(p.lifetime + 0.15, false).timeout.connect(func() -> void:
-		_bursts -= 1
-		p.queue_free())
+	p.tree_exited.connect(func() -> void: _bursts -= 1)
+	var clock := p.create_tween()
+	clock.tween_interval(p.lifetime + 0.15)
+	clock.tween_callback(p.queue_free)
 
 
 func _ramp(color: Color, smoke: bool) -> Gradient:
@@ -339,6 +342,9 @@ func motes(color: Color, amount: int, reach: Vector3, rise := 0.35) -> CPUPartic
 
 ## Glowing band along the points, turned to the camera.
 func ribbon(points: PackedVector3Array, width: float, color: Color, core: Color, power := 1.5, time := 0.25) -> void:
+	if _ribbons >= MAX_RIBBONS:
+		return
+	_ribbons += 1
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	var last := points.size() - 1
@@ -352,6 +358,7 @@ func ribbon(points: PackedVector3Array, width: float, color: Color, core: Color,
 			tool.add_vertex(points[i] + side * (s * 2.0 - 1.0) * w)
 	var node := _plain(tool.commit(), glow(RIBBON, color, core))
 	add_child(node)
+	node.tree_exited.connect(func() -> void: _ribbons -= 1)
 	_fade_out(node, power, time)
 
 

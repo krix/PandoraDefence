@@ -15,7 +15,10 @@ func _initialize() -> void:
 
 
 func _shot(shot_name: String) -> void:
-	for i in 3:
+	# Effects and messages from the skipped time would cover the picture.
+	for node in game.fx.get_children() + game.ui._toasts.get_children():
+		node.queue_free()
+	for i in 9 if game.sim.phase == Sim.Phase.WAVE else 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, shot_name], 0.9)

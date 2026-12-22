@@ -117,6 +117,13 @@ func _light() -> void:
 	_env.adjustment_enabled = true
 	_env.adjustment_contrast = 1.2
 	_env.adjustment_saturation = 1.2
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# Very old graphics cards: no light from the sky, so a plain one has to do.
+		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		_env.ambient_light_color = Color("8090b0")
+		_env.ambient_light_energy = 1.0
+		_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		_env.adjustment_enabled = false
 	var world := WorldEnvironment.new()
 	world.environment = _env
 	add_child(world)

@@ -5,7 +5,7 @@ extends RefCounted
 
 const PATH := "res://assets/models/%s.res"
 const BASE_HEIGHT: Array[float] = [0.0, 0.30, 0.36, 0.44]
-const GOD_SIZE: Array[float] = [0.0, 1.20, 1.30, 1.42]
+const GOD_SIZE: Array[float] = [0.0, 1.20, 1.27, 1.34]
 const ACCENTS := {
 	"column": Color("ffb347"), "zeus": Color("ffd84a"), "poseidon": Color("2fb4ff"), "artemis": Color("a8ff8a"),
 	"boreas": Color("9fe4ff"), "hephaestus": Color("ff6a1a"), "athena": Color("ffb84a"),
@@ -98,7 +98,8 @@ static func tower(type: String, level := 1, spec := "", ghost := false) -> Node3
 	figure.name = "figure"
 	if spec != "":
 		var halo := put(turn, "halo_" + spec, type, lit, 0.0, ghost)
-		halo.position = Vector3(0, 0.86, -0.17)
+		halo.position = Vector3(0, 0.88, -0.17)
+		halo.scale = Vector3.ONE * 0.82
 	if level >= 3 and not ghost:
 		light(root, Vector3(0, 1.4, 0.7), accent, 0.7, 2.6)
 	return root

@@ -46,6 +46,7 @@ var _shot_views: Dictionary[int, Node3D] = {}
 var _pool_views: Dictionary[int, Node3D] = {}
 var _seen_combos: Dictionary[String, bool] = {}
 var _combo_text_at := 0.0
+var _sky_bolt_at := 0.0
 var _health_material := ShaderMaterial.new()
 var _box: Node3D
 var _time := 0.0
@@ -724,7 +725,8 @@ func _on_event(what: StringName, data: Dictionary) -> void:
 				fx.burst(_foe_pos(f), Color("a8c8ff"), 6, 2.8, 0.3)
 			var strong := t.spec == "b"
 			fx.bolt(points, Color("6f9dff"), 0.10 if strong else 0.062)
-			if strong or t.level >= 3:
+			if (strong or t.level >= 3) and _time - _sky_bolt_at > 0.5:
+				_sky_bolt_at = _time
 				fx.bolt(PackedVector3Array([points[0] + Vector3(0.8, 8, -3), points[0]]), Color("6f9dff"), 0.035, 0.08, 0.2, 1)
 			fx.star(points[0], 0.55, Color("8fb4ff"))
 			fx.star(points[1], 0.7 if strong else 0.5, Color("8fb4ff"))

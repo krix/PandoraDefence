@@ -1,6 +1,6 @@
 # PandoraDefence
 
-Ein 2.5D-Tower-Defence zur griechischen Mythologie, gebaut mit [Godot 4.8](https://godotengine.org). Stand: spielbarer Prototyp mit Platzhaltergrafik.
+Ein 2.5D-Tower-Defence zur griechischen Mythologie, gebaut mit [Godot 4.8](https://godotengine.org). Stand: spielbarer Prototyp im Stil „Marmor und Gewitter“.
 
 Verteidige die letzte Hoffnung in Pandoras Büchse über 15 Wellen und drei Bosse, danach auf Wunsch endlos.
 
@@ -27,10 +27,11 @@ Projektordner in Godot 4.8 öffnen und F5 drücken. Windows-Version bauen (Expor
 | `scripts/sim.gd` | Spielregeln, ohne Grafik lauffähig |
 | `scripts/game.gd` | Darstellung und Eingabe |
 | `scripts/ui.gd` | Oberfläche |
-| `scripts/models.gd`, `scripts/fx.gd`, `shaders/` | Platzhalterfiguren und Effekte |
+| `scripts/models.gd`, `scripts/looks.gd` | Setzt Figuren zusammen, Farben und Oberflächen |
+| `scripts/stage.gd` | Insel, Meer, Licht, Gewitter und Grafikstufen |
+| `scripts/fx.gd`, `shaders/` | Kampfeffekte und Shader |
 | `tools/make_audio.py` | Erzeugt Musik und Geräusche |
-| `studies/` | Stilstudien: dieselbe Szene in drei Grafikstilen, noch nicht im Spiel |
-| `art/` | Baut die 3D-Modelle in `assets/models` mit Blender (`bpy`) |
+| `art/` | Baut die 3D-Modelle in `assets/models`: erst `build_models.py` mit Blender (`bpy`), dann `pack_models.gd` mit Godot |
 
 ## Prüfen
 
@@ -38,7 +39,6 @@ Projektordner in Godot 4.8 öffnen und F5 drücken. Windows-Version bauen (Expor
     godot -s tests/test_input.gd                # Maus und Tastatur
     tools/balance.sh 12                         # Bots spielen ganze Läufe
     tools/tour.sh /tmp/bilder 1 7               # Bilder aus Welle 7
-    godot -s studies/capture.gd -- /tmp/bilder ink marble vase ink:close   # Stilstudien
 
 ## Lizenzen
 
