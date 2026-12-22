@@ -8,8 +8,6 @@ const INK := Color(0.035, 0.05, 0.1, 0.9)
 const TEXT := Color("e9e4d6")
 const MUTED := Color("a9a698")
 
-static var GREEK_FONT: FontFile = preload("res://assets/fonts/alegreya-sans-greek-700.woff2")
-
 ## First letters of the gods' Greek names.
 const LETTERS := {"Zeus": "Ζ", "Poseidon": "Π", "Boreas": "Β", "Hephaistos": "Η", "Artemis": "Α", "Athene": "Θ", "Dädalus": "Δ",
 	"Ariadne": "Ν", "Hermes": "Ε", "Hestia": "Σ", "Hades": "Ω", "Hekate": "Κ", "Ares": "Ρ", "Nike": "Ν", "Aphrodite": "Φ"}
@@ -111,33 +109,41 @@ func _make_theme() -> Theme:
 	var theme := Theme.new()
 	theme.default_font = UiStyle.body
 	theme.default_font_size = 22
-	var clear := Color.TRANSPARENT
-	theme.set_color("font_shadow_color", "Label", UiStyle.style.shadow)
-	theme.set_constant("shadow_offset_x", "Label", UiStyle.style.shadow_at.x)
-	theme.set_constant("shadow_offset_y", "Label", UiStyle.style.shadow_at.y)
-	theme.set_constant("shadow_outline_size", "Label", 5 if UiStyle.style.has("halo") else 0)
-	theme.set_stylebox("panel", "PanelContainer", UiStyle.plate("panel", 20))
-	theme.set_stylebox("normal", "Button", UiStyle.plate("button"))
-	theme.set_stylebox("hover", "Button", UiStyle.plate("button", 14, Color(1.22, 1.2, 1.14)))
-	theme.set_stylebox("pressed", "Button", UiStyle.plate("button", 14, Color(0.8, 0.8, 0.8)))
-	theme.set_stylebox("disabled", "Button", UiStyle.plate("button", 14, Color(0.8, 0.8, 0.82) if UiStyle.style.carved else Color(0.62, 0.62, 0.66)))
+	theme.set_color("font_shadow_color", "Label", UiStyle.LIT_EDGE)
+	theme.set_constant("shadow_offset_x", "Label", 0)
+	theme.set_constant("shadow_offset_y", "Label", 1)
+	theme.set_stylebox("panel", "PanelContainer", UiStyle.panel())
+	theme.set_stylebox("normal", "Button", UiStyle.button())
+	theme.set_stylebox("hover", "Button", UiStyle.button(14, 1.2))
+	theme.set_stylebox("pressed", "Button", UiStyle.button(14, 0.85))
+	theme.set_stylebox("disabled", "Button", UiStyle.button(14, 0.84))
 	theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	# The caption of a Plate is a label of its own.
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
-		theme.set_color(state, "Button", clear)
-		theme.set_color(state, "OptionButton", UiStyle.ink(TEXT))
+		theme.set_color(state, "Button", Color.TRANSPARENT)
+		theme.set_color(state, "OptionButton", UiStyle.TEXT)
 	theme.set_font("font", "Button", UiStyle.bold)
-	theme.set_stylebox("background", "ProgressBar", _box(UiStyle.style.bar_back, UiStyle.style.line.darkened(0.3), 1, 0))
-	theme.set_stylebox("fill", "ProgressBar", _box(UiStyle.style.bar, UiStyle.style.bar.lightened(0.45), 1, 0))
+	theme.set_constant("modulate_arrow", "OptionButton", 1)
+	theme.set_constant("arrow_margin", "OptionButton", 14)
+	theme.set_stylebox("panel", "PopupMenu", UiStyle.panel())
+	theme.set_stylebox("hover", "PopupMenu", _box(Color(UiStyle.BRONZE, 0.3), UiStyle.BRONZE, 1, 0))
+	theme.set_color("font_color", "PopupMenu", UiStyle.TEXT)
+	theme.set_color("font_hover_color", "PopupMenu", UiStyle.TITLE)
+	theme.set_stylebox("panel", "TooltipPanel", UiStyle.button())
+	theme.set_color("font_color", "TooltipLabel", UiStyle.TEXT)
+	theme.set_stylebox("slider", "HSlider", _box(Color("2c241b"), UiStyle.BRONZE, 1, 5))
+	theme.set_stylebox("grabber_area", "HSlider", _box(Color("d9b36a"), UiStyle.BRONZE, 1, 5))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", _box(Color("f0cd86"), UiStyle.BRONZE, 1, 5))
+	theme.set_stylebox("background", "ProgressBar", _box(Color("6d6155"), UiStyle.BRONZE.darkened(0.3), 1, 0))
+	theme.set_stylebox("fill", "ProgressBar", _box(Color("6b4bb8"), Color("b19be0"), 1, 0))
 	theme.set_font("normal_font", "RichTextLabel", UiStyle.body)
 	theme.set_font("bold_font", "RichTextLabel", UiStyle.bold)
 	theme.set_font_size("normal_font_size", "RichTextLabel", 22)
 	theme.set_font_size("bold_font_size", "RichTextLabel", 22)
-	theme.set_color("default_color", "RichTextLabel", UiStyle.ink(TEXT))
-	theme.set_color("font_shadow_color", "RichTextLabel", UiStyle.style.shadow)
-	theme.set_constant("shadow_offset_x", "RichTextLabel", UiStyle.style.shadow_at.x)
-	theme.set_constant("shadow_offset_y", "RichTextLabel", UiStyle.style.shadow_at.y)
-	theme.set_constant("shadow_outline_size", "RichTextLabel", 5 if UiStyle.style.has("halo") else 0)
+	theme.set_color("default_color", "RichTextLabel", UiStyle.TEXT)
+	theme.set_color("font_shadow_color", "RichTextLabel", UiStyle.LIT_EDGE)
+	theme.set_constant("shadow_offset_x", "RichTextLabel", 0)
+	theme.set_constant("shadow_offset_y", "RichTextLabel", 1)
 	return theme
 
 
@@ -151,10 +157,10 @@ func _box(fill: Color, border: Color, width := 1, margin := 10) -> StyleBoxFlat:
 	return s
 
 
-func _meander(parent: Control, height: float, width := 0.0) -> void:
+func _meander(parent: Control, color := UiStyle.BRONZE) -> void:
 	var m := Meander.new()
-	m.color = UiStyle.style.line
-	m.custom_minimum_size = Vector2(width, height)
+	m.color = color
+	m.custom_minimum_size.y = 12
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(m)
 
@@ -180,14 +186,15 @@ func _pin(c: Control, anchor: Vector2, offset: Vector2) -> void:
 ## "free" text stands in front of the scene and not on a plate.
 func _label(content: String, size := 22, color := TEXT, font: Font = null, free := false) -> Label:
 	var l := Label.new()
-	l.text = UiStyle.heading(content) if font == UiStyle.title else content
+	l.text = content
 	l.add_theme_font_size_override("font_size", size)
 	_tint(l, color, free)
 	if font != null:
 		l.add_theme_font_override("font", font)
 	if font == UiStyle.title:
-		_raise(l, size, free)
+		_raise(l, free)
 	elif free:
+		l.add_theme_font_override("font", UiStyle.bold)
 		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 		l.add_theme_constant_override("shadow_offset_y", 2)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -196,15 +203,17 @@ func _label(content: String, size := 22, color := TEXT, font: Font = null, free 
 
 func _tint(l: Label, color: Color, free := false) -> void:
 	if color == GOLD:
-		color = UiStyle.style.free if free else UiStyle.style.gold
+		color = UiStyle.FREE_TITLE if free else UiStyle.TITLE
 	elif not free:
-		color = UiStyle.ink(color)
+		color = UiStyle.paint(color)
+	elif color == MUTED:
+		color = UiStyle.FREE_MUTED
 	l.add_theme_color_override("font_color", color)
 
 
-## Turns large letters into carved, cast or glowing ones.
-func _raise(l: Label, size: int, free := false) -> void:
-	l.material = UiStyle.letters(size, free)
+## Gives large letters their relief. The outline is drawn by the shader.
+func _raise(l: Label, free := false) -> void:
+	l.material = UiStyle.letters(free)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 1)
 	l.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
@@ -372,8 +381,8 @@ func _build_bottom() -> void:
 
 	_start = _button("Welle starten", func() -> void: game.start_wave(), 30, Vector2(310, 92))
 	_engrave(_start, 30)
-	_start.add_theme_stylebox_override("normal", UiStyle.plate("start", 20))
-	_start.add_theme_stylebox_override("hover", UiStyle.plate("start", 20, Color(1.25, 1.22, 1.15)))
+	_start.add_theme_stylebox_override("normal", UiStyle.panel())
+	_start.add_theme_stylebox_override("hover", UiStyle.panel(20, 1.2))
 	_hud.add_child(_start)
 	_pin(_start, Vector2(1, 1), Vector2(-20, -18))
 
@@ -387,7 +396,7 @@ func _build_card(type: String, key: int) -> Button:
 	var def: Dictionary = Defs.TOWERS[type]
 	var b := _button("", func() -> void: game.pick_build(type), 18, Vector2(108, 140))
 	for state: Array in [["normal", 1.0], ["hover", 1.2], ["pressed", 0.8], ["disabled", 0.6]]:
-		b.add_theme_stylebox_override(state[0], UiStyle.plate("card", 8, Color(state[1], state[1], state[1])))
+		b.add_theme_stylebox_override(state[0], UiStyle.card(state[1]))
 	b.mouse_entered.connect(func() -> void: _hovered_card = type)
 	b.mouse_exited.connect(func() -> void: _hovered_card = "")
 	b.button_down.connect(func() -> void: carried = type if game.touch else "")
@@ -533,12 +542,12 @@ func _update_info() -> void:
 	_info.set_meta("id", id)
 	if id.begins_with("spell:"):
 		var s: Dictionary = Defs.SPELLS[id.trim_prefix("spell:")]
-		_info_text.text = "[b][color=#%s]%s[/color][/b]\n%s" % [UiStyle.ink(s.color).to_html(false), s.name, s.desc]
+		_info_text.text = "[b][color=#%s]%s[/color][/b]\n%s" % [UiStyle.paint(s.color).to_html(false), s.name, s.desc]
 	else:
 		var d: Dictionary = Defs.TOWERS[id]
-		var content := "[b][color=#%s]%s[/color][/b]  ·  %s\n%s" % [UiStyle.ink(d.color).to_html(false), d.name, d.role, d.desc]
+		var content := "[b][color=#%s]%s[/color][/b]  ·  %s\n%s" % [UiStyle.paint(d.color).to_html(false), d.name, d.role, d.desc]
 		if d.has("combo"):
-			content += "\n[color=#%s]%s[/color]" % [UiStyle.ink(Color("9fe8ff")).to_html(false), d.combo]
+			content += "\n[color=#%s]%s[/color]" % [UiStyle.paint(Color("9fe8ff")).to_html(false), d.combo]
 		_info_text.text = content
 
 
@@ -587,7 +596,7 @@ func _rebuild_next() -> void:
 		var medal := Medal.new()
 		medal.letter = LETTERS[b.god]
 		medal.color = Defs.GOD_COLORS[b.god]
-		medal.font = GREEK_FONT
+		medal.font = UiStyle.greek
 		medal.count = sim.boons[id]
 		medal.custom_minimum_size = Vector2(44, 44)
 		medal.tooltip_text = "%s\n%s" % [b.name, b.desc]
@@ -646,7 +655,7 @@ func rebuild_selection() -> void:
 	var sim: Sim = game.sim
 	var s := sim.stats(t)
 	_selection_box.add_child(_label(t.def.name, 34, t.def.color, UiStyle.title))
-	_meander(_selection_box, 12)
+	_meander(_selection_box)
 	var sub: String = t.def.role
 	if t.type != "column":
 		sub += "  ·  Stufe %d von 3" % t.level
@@ -741,7 +750,7 @@ func _update_upgrades() -> void:
 		_tint(u.price, Color("ffd34d") if lack <= 0 else Color("ff7a66"))
 		for i in u.lines.get_child_count():
 			var line: Control = u.lines.get_child(i)
-			line.modulate = Color(1, 1, 1, 0.75 if UiStyle.style.carved else 0.6) if lack > 0 and line != u.missing else Color.WHITE
+			line.modulate = Color(1, 1, 1, 0.75) if lack > 0 and line != u.missing else Color.WHITE
 
 
 # --- Messages ----------------------------------------------------------------
@@ -822,6 +831,10 @@ func _drop_modal() -> void:
 func _open_modal(dim: float, closable := false) -> VBoxContainer:
 	_drop_modal()
 	_modal_closable = closable
+	# A banner would shine through behind the texts.
+	if _banner.has_meta("tween"):
+		_banner.get_meta("tween").kill()
+	_banner.modulate.a = 0.0
 	var back := ColorRect.new()
 	back.color = Color(0.01, 0.02, 0.05, dim)
 	_root.add_child(back)
@@ -865,14 +878,16 @@ func _engrave(b: Plate, size: int) -> void:
 	b.caption.add_theme_font_override("font", UiStyle.title)
 	b.caption.add_theme_font_size_override("font_size", size)
 	_tint(b.caption, GOLD)
-	_raise(b.caption, size)
+	_raise(b.caption)
 
 
 func show_title() -> void:
 	_hud.hide()
 	var v := _open_modal(0.35)
-	_heading(v, "PANDORA", 150)
-	_heading(v, "DEFENCE", 62, TEXT)
+	var name_box := _vbox(-46)
+	v.add_child(name_box)
+	_heading(name_box, "PANDORA", 150)
+	_heading(name_box, "DEFENCE", 62)
 	_centered(v, "In der Büchse ist nur noch eines geblieben: die Hoffnung. Verteidige sie.", 28)
 	if game.best_wave > 0:
 		_centered(v, "Bestleistung: Welle %d   ·   Siege: %d" % [game.best_wave, game.wins], 22, MUTED)
@@ -907,7 +922,7 @@ func show_help() -> void:
 	_heading(v, "SO WIRD GESPIELT", 48)
 	var row := _hbox(22)
 	v.add_child(row)
-	var combos := "[b][color=#%s]Nass[/color][/b] macht Poseidon oder die Flutwelle.\n\n[b]Nass + Blitz[/b]\nÜberladung, doppelter Schaden\n\n[b]Nass + Kälte[/b]\nGefroren, der Gegner steht still\n\n[b]Nass + Feuer[/b]\nDampfexplosion im Umkreis\n\n[b]Gefroren + Pfeil[/b]\nZersplittert, dreifacher Schaden\n\nKombinationen füllen die Gunst für deine Zauber." % UiStyle.ink(Color("4fc3e8")).to_html(false)
+	var combos := "[b][color=#%s]Nass[/color][/b] macht Poseidon oder die Flutwelle.\n\n[b]Nass + Blitz[/b]\nÜberladung, doppelter Schaden\n\n[b]Nass + Kälte[/b]\nGefroren, der Gegner steht still\n\n[b]Nass + Feuer[/b]\nDampfexplosion im Umkreis\n\n[b]Gefroren + Pfeil[/b]\nZersplittert, dreifacher Schaden\n\nKombinationen füllen die Gunst für deine Zauber." % UiStyle.paint(Color("4fc3e8")).to_html(false)
 	var basics := "Gegner laufen auf dem kürzesten Weg vom Tor zur Büchse.\n\n[b]Bau ihnen ein Labyrinth.[/b] Säulen und Türme versperren Felder. Je länger der Weg, desto länger feuern deine Türme.\n\nVor jeder Welle wählst du eine [b]Göttergabe[/b].\n\n[b]Pandoras Büchse[/b] schenkt dir eine zweite Gabe, dafür trifft dich in der nächsten Welle eine Plage.\n\nLeuchtende Felder stärken den Turm, der darauf steht.\n\n[b]Verbessere deine Türme.[/b] Stufe 1 schadet Riesen und späten Bossen nur halb, und jeder weitere Turm desselben Gottes kostet 15 % mehr. Ein goldener Pfeil zeigt, was du dir leisten kannst."
 	var keys := "[b]1 bis 7[/b]  Turm wählen\n[b]Linksklick[/b]  bauen, auswählen\n[b]Umschalt[/b]  mehrere bauen\n[b]Rechtsklick[/b]  abbrechen\n[b]Leertaste[/b]  Welle starten, Pause\n[b]Tab[/b]  Tempo 1x, 2x, 3x\n[b]Q W E[/b]  Zauber\n[b]U[/b]  verbessern\n[b]X[/b]  verkaufen (zwischen Wellen)\n[b]Mausrad[/b]  Zoom\n[b]F11[/b]  Vollbild an, aus\n[b]Esc[/b]  Menü"
 	if game.touch:
@@ -1017,8 +1032,12 @@ func rebuild_boons() -> void:
 		var p: Dictionary = Defs.PLAGUES[sim.offered_plague]
 		var b := _button("Pandoras Büchse öffnen: zwei Gaben statt einer\nPreis: %s. %s" % [p.name, p.desc], func() -> void: sim.open_pandora(), 24, Vector2(820, 92))
 		_tint(b.caption, Color("dcbcff"))
-		b.add_theme_stylebox_override("normal", UiStyle.plate("button", 16, Color(0.94, 0.8, 1.12)))
-		b.add_theme_stylebox_override("hover", UiStyle.plate("button", 16, Color(1.15, 1.0, 1.4)))
+		var violet := UiStyle.panel(16)
+		violet.tint = Color(0.9, 0.78, 1.06)
+		var bright := UiStyle.panel(16)
+		bright.tint = Color(1.08, 0.95, 1.28)
+		b.add_theme_stylebox_override("normal", violet)
+		b.add_theme_stylebox_override("hover", bright)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(b)
 
@@ -1028,8 +1047,8 @@ func _boon_card(id: String) -> Button:
 	var color: Color = Defs.GOD_COLORS[def.god]
 	var rarity: Dictionary = Defs.RARITY[def.rarity]
 	var b := _button("", func() -> void: game.sim.choose_boon(id), 20, Vector2(330, 410))
-	b.add_theme_stylebox_override("normal", UiStyle.plate("panel", 16))
-	b.add_theme_stylebox_override("hover", UiStyle.plate("panel", 16, Color(1.2, 1.18, 1.12)))
+	b.add_theme_stylebox_override("normal", UiStyle.panel(16))
+	b.add_theme_stylebox_override("hover", UiStyle.panel(16, 1.18))
 	var v := _vbox(8)
 	b.add_child(v)
 	_full(v)
@@ -1039,7 +1058,7 @@ func _boon_card(id: String) -> Button:
 	var medal := Medal.new()
 	medal.letter = LETTERS[def.god]
 	medal.color = color
-	medal.font = GREEK_FONT
+	medal.font = UiStyle.greek
 	medal.custom_minimum_size = Vector2(120, 120)
 	medal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1047,10 +1066,10 @@ func _boon_card(id: String) -> Button:
 	_centered(v, def.god, 22, color, false)
 	var title := _paragraph(def.name, 290, 28, Color.WHITE)
 	title.add_theme_font_override("font", UiStyle.title)
-	_raise(title, 28)
+	_raise(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	_meander(v, 12)
+	_meander(v, UiStyle.BRONZE if def.rarity == 1 else UiStyle.paint(rarity.color))
 	var desc := _paragraph(def.desc, 290, 23)
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8xbdk83tc2d"
-path="res://.godot/imported/bronze_edge.png-07b97058b3b46de584306b9c48ac6cf6.ctex"
+uid="uid://4p4l7q6rsfhm"
+path="res://.godot/imported/edge.png-85cb09015848c2f637139354b83fa469.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/bronze_edge.png"
-dest_files=["res://.godot/imported/bronze_edge.png-07b97058b3b46de584306b9c48ac6cf6.ctex"]
+source_file="res://assets/ui/edge.png"
+dest_files=["res://.godot/imported/edge.png-85cb09015848c2f637139354b83fa469.ctex"]
 
 [params]
 

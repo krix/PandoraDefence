@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://k7ryi020tnm0"
-path="res://.godot/imported/bronze_warm.png-bda4304ea82c3e151eb93ffd6832f4e4.ctex"
+uid="uid://hg6l2wxkvgmf"
+path="res://.godot/imported/frame.png-9671cf69952750673daa10046231c287.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/bronze_warm.png"
-dest_files=["res://.godot/imported/bronze_warm.png-bda4304ea82c3e151eb93ffd6832f4e4.ctex"]
+source_file="res://assets/ui/frame.png"
+dest_files=["res://.godot/imported/frame.png-9671cf69952750673daa10046231c287.ctex"]
 
 [params]
 

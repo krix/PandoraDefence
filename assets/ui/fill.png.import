@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b6c3eg5j45gny"
-path="res://.godot/imported/storm_fill.png-27df9dc271fc0fef185fb6794ed7b57b.ctex"
+uid="uid://qwcnqaaloaep"
+path="res://.godot/imported/fill.png-3f5705881ca8555fcd09dd14254c6d27.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/storm_fill.png"
-dest_files=["res://.godot/imported/storm_fill.png-27df9dc271fc0fef185fb6794ed7b57b.ctex"]
+source_file="res://assets/ui/fill.png"
+dest_files=["res://.godot/imported/fill.png-3f5705881ca8555fcd09dd14254c6d27.ctex"]
 
 [params]
 
